@@ -25,7 +25,7 @@ public class UserRegistrationService {
         this.passwords = passwords;
     }
 
-    public User register(String username, String password) {
+    public User register(String username, String password, String nombreCompleto) {
         var normalized = username.toLowerCase(Locale.ROOT);
         if (RESERVED_USERNAMES.contains(normalized) || users.existsByUsernameIgnoreCase(normalized)) {
             throw usernameUnavailable();
@@ -34,6 +34,9 @@ public class UserRegistrationService {
         var role = roles.findByName("ROLE_USER")
             .orElseThrow(() -> new IllegalStateException("El rol de cliente aún no está disponible."));
         var user = new User(normalized, passwords.encode(password), true);
+        if (nombreCompleto != null && !nombreCompleto.isBlank()) {
+            user.setNombreCompleto(nombreCompleto.strip());
+        }
         user.addRole(role);
         try {
             return users.save(user);

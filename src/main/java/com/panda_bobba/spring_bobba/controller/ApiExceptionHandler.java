@@ -14,7 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice(assignableTypes = {
     ApiAuthController.class, CartaApiController.class, CategoriaApiController.class, PedidoApiController.class,
-    ProductoApiController.class
+    ProductoApiController.class, PanelAdminApiController.class, PerfilApiController.class
 })
 public class ApiExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)

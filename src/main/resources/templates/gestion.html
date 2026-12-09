@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Panel administrativo | Panda Bobba</title>
+    <title>Panda Bobba | Mi cuenta y administración</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -12,6 +12,10 @@
     <link rel="stylesheet" href="/css/gestion.css">
     <link rel="stylesheet" href="/css/panel-dashboard.css">
     <link rel="stylesheet" href="/css/pricing.css">
+    <link rel="stylesheet" href="/css/operaciones.css">
+    <link rel="stylesheet" href="/css/experiencia-final.css?v=3">
+    <link rel="stylesheet" href="/css/mi-cuenta.css?v=1">
+    <link rel="stylesheet" href="/css/navegacion-unificada.css?v=1">
 </head>
 <body class="gestion-app dashboard-app">
     <a class="skip-link" href="#contenido">Ir al contenido</a>
@@ -19,21 +23,75 @@
         <header class="app-topbar">
             <a class="app-brand" href="/"><img src="/images/icono.jpg" alt="" width="40" height="40"><span>Panda Bobba<small id="panelTipo">Panel administrativo</small></span></a>
             <nav id="navegacionPanel" class="dashboard-tabs" aria-label="Menú del panel" hidden>
-                <a href="#resumen" data-vista class="active" aria-current="location">Resumen</a>
-                <a href="#catalogo" data-vista>Productos</a>
+                <a id="navCuenta" href="#cuenta" data-vista hidden>Mi cuenta</a>
+                <a id="navResumen" href="#resumen" data-vista class="active" aria-current="location">Resumen</a>
+                <a id="navCatalogo" href="#catalogo" data-vista>Productos</a>
+                <a id="navCartaCliente" href="/gestion-catalogo/carta" hidden>Carta</a>
+                <a id="navCarritoCliente" href="/gestion-catalogo/carrito" hidden>Carrito</a>
+                <a id="navMisPedidosCliente" href="/gestion-catalogo/mis-pedidos" hidden>Mis pedidos</a>
                 <a id="navPedidos" href="#pedidos" data-vista hidden>Pedidos</a>
                 <a id="navLote" href="#lotePanel" data-vista hidden>Precios</a>
+                <a id="navInventario" href="#inventario" data-vista hidden>Disponibilidad</a>
+                <a id="navUsuarios" href="#usuarios" data-vista hidden>Usuarios</a>
+                <a id="navPerfil" href="#perfil" data-vista hidden>Mi perfil</a>
             </nav>
             <div class="topbar-actions">
+                <a id="abrirCartaPublica" class="app-button ghost small public-preview-link" href="/gestion-catalogo/carta" hidden>Ver carta <span aria-hidden="true">↗</span></a>
                 <span id="rol" class="role-badge" hidden></span>
                 <button id="salir" type="button" class="app-button ghost small" hidden>Cerrar sesión</button>
             </div>
         </header>
         <main id="contenido" class="app-main" tabindex="-1">
             <div id="estado" class="app-notice neutral" role="status" aria-live="polite">Preparando tu panel…</div>
+            <section id="cuenta" class="panel-vista cuenta-space" aria-labelledby="tituloCuenta" hidden>
+                <div class="cuenta-welcome">
+                    <div>
+                        <p class="cuenta-eyebrow">Panda Bobba · Tu espacio personal</p>
+                        <h1 id="tituloCuenta" tabindex="-1">¡Hola, <span id="cuentaBienvenida">cliente</span>!</h1>
+                        <p>Consulta tus pedidos, regresa a la carta y mantén tus datos al día desde un solo lugar.</p>
+                    </div>
+                    <a class="app-button primary" href="/gestion-catalogo/carta">Explorar bebidas <span aria-hidden="true">↗</span></a>
+                </div>
+                <div class="cuenta-resumen" aria-label="Resumen de mis pedidos">
+                    <article class="cuenta-stat"><span>Pedidos realizados</span><strong id="cuentaPedidosTotal">—</strong><small>Registrados con tu cuenta</small></article>
+                    <article class="cuenta-stat"><span>Pendientes de recojo</span><strong id="cuentaPedidosPendientes">—</strong><small>Pedidos recibidos por la cafetería</small></article>
+                    <article class="cuenta-stat"><span>Último pedido</span><strong id="cuentaUltimoPedido">—</strong><small id="cuentaUltimoEstado">Consulta tu historial</small></article>
+                </div>
+                <div class="cuenta-columns">
+                    <section class="cuenta-card" aria-labelledby="cuentaPedidosTitulo">
+                        <div class="cuenta-card-header">
+                            <div><p class="cuenta-eyebrow">Tu historial</p><h2 id="cuentaPedidosTitulo">Pedidos recientes</h2></div>
+                            <button id="cuentaActualizarPedidos" type="button" class="app-button secondary small">Actualizar</button>
+                        </div>
+                        <p id="cuentaPedidosMensaje" role="status" aria-live="polite">Consultando tus pedidos…</p>
+                        <div id="cuentaListaPedidos" class="cuenta-order-list" aria-live="polite"></div>
+                        <a class="cuenta-all-orders" href="/gestion-catalogo/mis-pedidos">Ver todos mis pedidos <span aria-hidden="true">→</span></a>
+                    </section>
+                    <aside class="cuenta-side" aria-label="Accesos a mi cuenta">
+                        <section class="cuenta-card cuenta-profile-card">
+                            <p class="cuenta-eyebrow">Datos de cuenta</p>
+                            <h2>Tu perfil, a tu manera</h2>
+                            <p id="cuentaNombrePerfil">Completa tus datos para personalizar tu cuenta.</p>
+                            <a class="app-button secondary" href="#perfil" data-vista>Editar mi perfil</a>
+                        </section>
+                        <a class="cuenta-action" href="/gestion-catalogo/carrito">
+                            <span aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h3l2.6 13.3a2 2 0 0 0 2 1.7h9.8a2 2 0 0 0 2-1.6L22 6H5"/></svg></span><span><strong>Mi carrito</strong><small>Continúa con tu próxima bebida.</small></span><span aria-hidden="true">↗</span>
+                        </a>
+                        <a class="cuenta-action" href="/gestion-catalogo/carta">
+                            <span aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v2M14 2v2M6 2v2"/><path d="M3 7h15v8a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V7Z"/><path d="M18 9h2a3 3 0 0 1 0 6h-2"/></svg></span><span><strong>Carta de bebidas</strong><small>Explora los sabores disponibles.</small></span><span aria-hidden="true">↗</span>
+                        </a>
+                    </aside>
+                </div>
+            </section>
             <section id="resumen" class="panel-vista" aria-labelledby="tituloResumen" hidden>
                 <div class="page-heading">
                     <div><h1 id="tituloResumen" tabindex="-1">Bienvenido, <span id="bienvenidaUsuario">a tu panel</span></h1></div>
+                </div>
+                <div id="operacionesMetricas" class="operations-kpis" aria-label="Indicadores operativos" hidden>
+                    <article class="operations-kpi"><span>Pedidos pendientes</span><strong id="kpiPendientes">—</strong><small>Por preparar y entregar</small></article>
+                    <article class="operations-kpi"><span>Bebidas sin límite de porciones</span><strong id="kpiSinStock">—</strong><small>No tienen un cupo configurado</small></article>
+                    <article class="operations-kpi"><span>Alertas de disponibilidad</span><strong id="kpiStockBajo">—</strong><small>Agotadas o porciones escasas</small></article>
+                    <article class="operations-kpi"><span>Cuentas habilitadas</span><strong id="kpiUsuarios">—</strong><small>Acceso activo al sistema</small></article>
                 </div>
                 <div class="dashboard-overview">
                     <div class="metric-stack">
@@ -78,6 +136,8 @@
                     <div><h1 id="tituloCatalogo" tabindex="-1">Carta de productos</h1><p>Busca una bebida o filtra por categoría y precio.</p></div>
                     <div class="panel-actions">
                         <span id="total" class="count-badge" role="status" hidden></span>
+                        <a id="abrirCrudAngular" class="app-button secondary" href="/gestion-catalogo/productos" hidden
+                           title="Abrir la gestión CRUD desarrollada en Angular">Gestionar catálogo <span aria-hidden="true">↗</span></a>
                         <button id="nuevo" type="button" class="app-button primary" hidden>Nuevo producto</button>
                     </div>
                 </div>
@@ -113,6 +173,76 @@
                 <div class="pedidos-contenido">
                     <p id="estadoPedidos" role="status" aria-live="polite" hidden></p>
                     <div id="listaPedidos" class="lista-pedidos"></div>
+                </div>
+            </section>
+            <section id="inventario" class="app-panel panel-vista" aria-labelledby="tituloInventario" hidden>
+                <div class="panel-heading">
+                    <div>
+                        <h1 id="tituloInventario" tabindex="-1">Disponibilidad de bebidas</h1>
+                        <p>Establece límites temporales de porciones cuando los insumos o la preparación lo requieran.</p>
+                    </div>
+                    <div class="panel-actions"><button id="actualizarInventario" type="button" class="app-button secondary">Actualizar disponibilidad</button></div>
+                </div>
+                <p class="operations-help">Las bebidas se preparan al momento. <strong>Sin límite</strong> significa que no hay un cupo de pedidos configurado, no que haya bebidas ya preparadas. Para una bebida de edición limitada puedes fijar porciones disponibles y un umbral de aviso; al llegar a cero no se aceptarán nuevos pedidos. Puedes quitar el límite cuando corresponda.</p>
+                <p id="estadoInventario" class="app-notice neutral" role="status" aria-live="polite" hidden></p>
+                <div class="operations-table-wrap">
+                    <table class="catalog-table operations-table">
+                        <caption class="visually-hidden">Porciones disponibles y umbrales de aviso por bebida</caption>
+                        <thead><tr><th scope="col">Bebida</th><th scope="col">Disponibilidad</th><th scope="col">Porciones disponibles</th><th scope="col">Avisar desde</th><th scope="col">Acciones</th></tr></thead>
+                        <tbody id="filasInventario"></tbody>
+                    </table>
+                </div>
+            </section>
+            <section id="usuarios" class="app-panel panel-vista" aria-labelledby="tituloUsuarios" hidden>
+                <div class="panel-heading">
+                    <div>
+                        <h1 id="tituloUsuarios" tabindex="-1">Gestión de usuarios</h1>
+                        <p>Identifica a los clientes y al equipo que puede acceder al sistema. Administra sus permisos de acceso.</p>
+                    </div>
+                    <div class="panel-actions"><button id="actualizarUsuarios" type="button" class="app-button secondary">Actualizar usuarios</button></div>
+                </div>
+                <div class="operations-search"><label for="buscarUsuario">Buscar personas</label><input id="buscarUsuario" type="search" maxlength="100" placeholder="Nombre o usuario de acceso"><span id="cuentasVisibles" class="operations-count" aria-live="polite"></span></div>
+                <p id="estadoUsuarios" class="app-notice neutral" role="status" aria-live="polite" hidden></p>
+                <div class="operations-table-wrap">
+                    <table class="catalog-table operations-table">
+                        <caption class="visually-hidden">Usuarios registrados con rol y estado</caption>
+                        <thead><tr><th scope="col">Nombre y cuenta</th><th scope="col">Perfil</th><th scope="col">Estado</th><th scope="col">Acción</th></tr></thead>
+                        <tbody id="filasUsuarios"></tbody>
+                    </table>
+                </div>
+                <p class="operations-help">Puedes suspender una cuenta si es necesario. Cada persona puede agregar o actualizar su nombre desde <strong>Mi perfil</strong>. Las cuentas nuevas se crean desde la carta pública.</p>
+            </section>
+            <section id="perfil" class="app-panel panel-vista" aria-labelledby="tituloPerfil" hidden>
+                <div class="panel-heading"><div><h1 id="tituloPerfil" tabindex="-1">Mi perfil</h1><p>Administra tu información personal y protege el acceso a tu cuenta.</p></div></div>
+                <div class="profile-columns profile-layout">
+                    <aside class="profile-summary profile-identity" aria-label="Resumen de mi cuenta">
+                        <div class="profile-identity-header">
+                            <span id="perfilAvatar" class="profile-avatar" aria-hidden="true">PB</span>
+                            <span id="perfilEstadoCuenta" class="profile-active">Cuenta activa</span>
+                        </div>
+                        <h2 id="perfilNombre">—</h2>
+                        <p id="perfilUsuario" class="profile-login">—</p>
+                        <div class="profile-divider"></div>
+                        <div class="profile-fact"><span>Tipo de cuenta</span><strong id="perfilRol" class="role-badge">—</strong></div>
+                        <div class="profile-fact"><span>Acceso al sistema</span><strong id="perfilAcceso">—</strong></div>
+                        <p class="profile-hint">Tu nombre aparecerá en el panel y en la administración de usuarios. Puedes actualizarlo desde aquí.</p>
+                    </aside>
+                    <div class="profile-settings">
+                        <form id="formDatosPerfil" class="profile-form profile-form-section">
+                            <div class="profile-section-heading"><span class="profile-section-symbol" aria-hidden="true">01</span><div><h2>Información personal</h2><p>Así te identificaremos dentro de Panda Bobba.</p></div></div>
+                            <div class="field"><label for="perfilNombreCompleto">Nombre completo</label><input id="perfilNombreCompleto" name="nombreCompleto" type="text" minlength="2" maxlength="100"  autocomplete="name" placeholder="Ej. Ana María Rodríguez" required><small>El nombre que verán los administradores de la cafetería.</small></div>
+                            <p id="perfilDatosEstado" class="app-notice neutral" role="status" aria-live="polite" hidden></p>
+                            <button class="app-button primary" type="submit">Guardar mis datos</button>
+                        </form>
+                        <form id="formPerfil" class="profile-form profile-form-section">
+                            <div class="profile-section-heading"><span class="profile-section-symbol" aria-hidden="true">02</span><div><h2>Seguridad de la cuenta</h2><p>Cambia tu contraseña para mantener protegido tu acceso.</p></div></div>
+                            <div class="field"><label for="perfilActual">Contraseña actual</label><input type="password" id="perfilActual" name="actual" autocomplete="current-password" required></div>
+                            <div class="field"><label for="perfilNueva">Nueva contraseña</label><input type="password" id="perfilNueva" name="nueva" autocomplete="new-password" minlength="12" maxlength="72" required aria-describedby="ayudaClave"><small id="ayudaClave">Al menos 12 caracteres. Evita reutilizar contraseñas anteriores.</small></div>
+                            <div class="field"><label for="perfilConfirmacion">Confirmar nueva contraseña</label><input type="password" id="perfilConfirmacion" name="confirmacion" autocomplete="new-password" minlength="12" maxlength="72" required></div>
+                            <p id="perfilEstado" class="app-notice neutral" role="status" aria-live="polite" hidden></p>
+                            <button class="app-button secondary" type="submit">Actualizar contraseña</button>
+                        </form>
+                    </div>
                 </div>
             </section>
             <section id="lotePanel" class="app-panel panel-vista" aria-labelledby="tituloLote" hidden>
@@ -187,6 +317,16 @@
             <button id="aplicarPedido" type="button" class="app-button primary"></button>
         </div>
     </dialog>
-    <script src="/js/gestion.js" defer></script>
+    <dialog id="confirmarUsuario" class="delete-dialog" aria-labelledby="tituloConfirmarUsuario">
+        <h2 id="tituloConfirmarUsuario">Confirmar cambio de acceso</h2>
+        <p id="detalleConfirmarUsuario"></p>
+        <p class="field-hint">Puedes volver a cambiar este estado cuando sea necesario.</p>
+        <p id="errorConfirmarUsuario" class="app-notice error" role="alert" hidden></p>
+        <div class="dialog-footer">
+            <button id="volverUsuario" type="button" class="app-button secondary">Volver</button>
+            <button id="aplicarUsuario" type="button" class="app-button danger">Confirmar</button>
+        </div>
+    </dialog>
+    <script src="/js/gestion.js?v=4" defer></script>
 </body>
 </html>

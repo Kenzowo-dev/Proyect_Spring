@@ -15,6 +15,7 @@ public class AngularCatalogController {
         "/gestion-catalogo/carta",
         "/gestion-catalogo/carta/{id:[0-9]+}",
         "/gestion-catalogo/carrito",
+        "/gestion-catalogo/mis-pedidos",
         "/gestion-catalogo/acceso",
         "/gestion-catalogo/registro",
         "/gestion-catalogo/productos",

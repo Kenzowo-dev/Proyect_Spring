@@ -19,10 +19,12 @@
       <h1>{{ item.nombre }}</h1>
       <p>{{ item.descripcion }}</p>
       <p class="price">{{ item.precio | currency:'PEN':'S/ ':'1.2-2' }}</p>
-      @if (storefront) {
+      @if (storefront && adminBrowsingCarta()) {
+        <p class="purchase-note" role="status">Estás consultando la carta como administrador. Los pedidos se realizan con cuentas de clientes.</p>
+      } @else if (storefront) {
         <div class="actions">
           @if (!cart.pending()) {
-            <button class="button primary" type="button" (click)="addToCart(item)">Agregar al carrito</button>
+            <button class="button primary" type="button" [disabled]="item.disponible === false" (click)="addToCart(item)">{{ item.disponible === false ? 'Agotado' : 'Agregar al carrito' }}</button>
           }
           @if (cart.pending() || cart.count()) {
             <a class="button secondary" routerLink="/carrito">Ver carrito</a>

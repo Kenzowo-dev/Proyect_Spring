@@ -56,6 +56,7 @@
               <p class="eyebrow">{{ product.categoria }}</p>
               <h3><a [routerLink]="[base, product.id]">{{ product.nombre }}</a></h3>
               <p class="card-description">{{ product.descripcion }}</p>
+              @if (storefront && product.disponible === false) { <p class="stock-public" role="status">Agotado temporalmente</p> }
               <div class="card-actions">
                 <strong>{{ product.precio | currency:'PEN':'S/ ':'1.2-2' }}</strong>
                 <a [routerLink]="[base, product.id]" [attr.aria-label]="'Ver detalle de ' + product.nombre">Ver detalle <span aria-hidden="true">→</span></a>

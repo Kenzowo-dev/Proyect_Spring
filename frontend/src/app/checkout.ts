@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from './auth';
 import { Cart, maxQuantity } from './cart';
+import { nombrePersona, celularPeru, normalizarNombre } from './validaciones';
 
 @Component({
   imports: [CurrencyPipe, ReactiveFormsModule, RouterLink],
@@ -16,12 +17,8 @@ export class Checkout {
   readonly cart = inject(Cart);
   readonly maxQuantity = maxQuantity;
   readonly form = inject(FormBuilder).nonNullable.group({
-    nombre: ['', [Validators.required, Validators.maxLength(100), Validators.pattern(/\S/)]],
-    telefono: ['', [
-      Validators.required,
-      Validators.maxLength(25),
-      Validators.pattern(/^\s*\+?(?:[\s()-]*\d){7,15}[\s()-]*$/),
-    ]],
+    nombre: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100), Validators.pattern(nombrePersona)]],
+    telefono: ['', [Validators.required, Validators.pattern(celularPeru)]],
   });
 
   constructor() {
@@ -35,6 +32,8 @@ export class Checkout {
 
   confirm() {
     if (!this.signedIn()) return;
+    this.form.controls.nombre.setValue(normalizarNombre(this.form.controls.nombre.value));
+    this.form.controls.telefono.setValue(this.form.controls.telefono.value.trim());
     this.form.markAllAsTouched();
     if (this.form.valid) this.cart.submit(this.form.getRawValue());
   }

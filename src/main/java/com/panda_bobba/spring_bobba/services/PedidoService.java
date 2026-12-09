@@ -48,11 +48,12 @@ public class PedidoService {
     public record Solicitud(
         @NotNull UUID solicitudId,
         @NotBlank(message = "Ingresa el nombre de quien recogerá el pedido")
-        @Size(max = 100, message = "Usa como máximo 100 caracteres") String nombre,
-        @NotBlank(message = "Ingresa un teléfono de contacto")
-        @Size(max = 25, message = "Usa como máximo 25 caracteres")
-        @Pattern(regexp = "(?=(?:\\D*[0-9]){7,15}\\D*$)\\+?[0-9()\\p{Zs}-]+",
-            message = "Ingresa un número de teléfono válido de 7 a 15 dígitos") String telefono,
+        @Size(min = 2, max = 100, message = "Usa entre 2 y 100 caracteres")
+        @Pattern(regexp = ValidacionCampos.NOMBRE_PERSONA,
+            message = "Usa letras y espacios; también se admiten tildes, guiones y apóstrofes") String nombre,
+        @NotBlank(message = "Ingresa tu celular de contacto")
+        @Pattern(regexp = ValidacionCampos.CELULAR_PERU,
+            message = "Ingresa un celular peruano de 9 dígitos que empiece con 9") String telefono,
         @NotEmpty(message = "Agrega productos a tu pedido")
         @Size(max = 50, message = "Puedes pedir hasta 50 productos distintos") List<@NotNull @Valid Seleccion> items
     ) {}
@@ -99,9 +100,20 @@ public class PedidoService {
     }
 
     private Resultado guardar(String usuario, Solicitud solicitud, List<Long> ids) {
-        var catalogo = productos.findAllById(ids).stream()
+        var catalogo = productos.bloquearParaPedido(ids).stream()
             .collect(Collectors.toMap(ProductoJPA::getIdJPA, Function.identity()));
         var items = solicitud.items().stream().map(seleccion -> crearItem(seleccion, catalogo)).toList();
+        // Se descuenta en la misma transacción que crea el pedido; una excepción revierte todo.
+        for (var seleccion : solicitud.items()) {
+            var producto = catalogo.get(seleccion.productoId());
+            if (producto.getStockActual() != null) {
+                if (producto.getStockActual() < seleccion.cantidad()) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "No hay existencias suficientes de " + producto.getNameJPA() + ". Actualiza tu carrito.");
+                }
+                producto.setStockActual(producto.getStockActual() - seleccion.cantidad());
+            }
+        }
         var pedido = new Pedido(solicitud.solicitudId(), usuario, solicitud.nombre().strip(), solicitud.telefono().strip(), items);
         return new Resultado(Vista.de(pedidos.saveAndFlush(pedido)), true);
     }
@@ -146,6 +158,12 @@ public class PedidoService {
         return pedidos.findAllByOrderByCreadoEnDescIdDesc().stream().map(Vista::de).toList();
     }
 
+    /** Solo se muestran pedidos asociados al usuario autenticado, nunca por un nombre recibido del cliente. */
+    @Transactional(readOnly = true)
+    public List<Vista> listarDeUsuario(String username) {
+        return pedidos.findAllByUsuarioOrderByCreadoEnDescIdDesc(username).stream().map(Vista::de).toList();
+    }
+
     @Transactional
     public Vista actualizarEstado(Long id, Estado estado) {
         if (estado == Estado.RECIBIDO) {
@@ -155,6 +173,18 @@ public class PedidoService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "El pedido no existe."));
         if (pedido.getEstado() != Estado.RECIBIDO && pedido.getEstado() != estado) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El pedido ya fue entregado o cancelado.");
+        }
+        if (pedido.getEstado() == Estado.RECIBIDO && estado == Estado.CANCELADO) {
+            var ids = pedido.getItems().stream().map(PedidoItem::getProductoId).distinct().toList();
+            var catalogo = productos.bloquearParaPedido(ids).stream()
+                .collect(Collectors.toMap(ProductoJPA::getIdJPA, Function.identity()));
+            for (var item : pedido.getItems()) {
+                var producto = catalogo.get(item.getProductoId());
+                // Una ficha eliminada o sin control de stock no se recrea artificialmente.
+                if (producto != null && producto.getStockActual() != null) {
+                    producto.setStockActual(Math.addExact(producto.getStockActual(), item.getCantidad()));
+                }
+            }
         }
         pedido.cambiarEstado(estado);
         return Vista.de(pedido);

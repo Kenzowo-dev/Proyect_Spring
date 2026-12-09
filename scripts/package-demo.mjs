@@ -7,12 +7,15 @@ const project = fileURLToPath(new URL('../', import.meta.url));
 const frontend = join(project, 'frontend');
 const angularOutput = join(frontend, 'dist', 'package-build');
 const windows = process.platform === 'win32';
+const cmdExe = windows && process.env.ComSpec && existsSync(process.env.ComSpec)
+  ? process.env.ComSpec
+  : join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe');
 
 function run(command, args, cwd = project) {
   const options = { cwd, stdio: 'inherit' };
   // npm and mvn are batch entry points on Windows. Their arguments below are fixed.
   const result = windows
-    ? spawnSync('cmd.exe', ['/d', '/s', '/c', [command, ...args].join(' ')], options)
+    ? spawnSync(cmdExe, ['/d', '/s', '/c', [command, ...args].join(' ')], options)
     : spawnSync(command, args, options);
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);

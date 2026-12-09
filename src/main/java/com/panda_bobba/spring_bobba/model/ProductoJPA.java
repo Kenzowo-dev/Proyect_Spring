@@ -47,6 +47,19 @@ public class ProductoJPA {
     @Column(name = "category")
     private String categoryJPA;
 
+    // Nulo = producto histórico sin control de existencias configurado.
+    // No se interpreta como cero para no bloquear pedidos existentes tras migrar.
+    @Column(name = "stock_actual")
+    private Integer stockActual;
+
+    @Column(name = "stock_minimo")
+    private Integer stockMinimo;
+
+    public Integer getStockActual() { return stockActual; }
+    public void setStockActual(Integer stockActual) { this.stockActual = stockActual; }
+    public Integer getStockMinimo() { return stockMinimo; }
+    public void setStockMinimo(Integer stockMinimo) { this.stockMinimo = stockMinimo; }
+
     public Long getIdJPA() {
         return idJPA;
     }

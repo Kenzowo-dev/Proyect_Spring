@@ -8,6 +8,7 @@ function mensaje(texto, error = false) {
 }
 const params = new URLSearchParams(location.search);
 if (params.has('expired')) mensaje('Tu sesión terminó. Inicia sesión de nuevo para continuar.');
+else if (params.has('password')) mensaje('Tu contraseña fue actualizada. Inicia sesión con la nueva clave.');
 else if (params.has('logout')) mensaje('Cerraste sesión correctamente.');
 else if (params.has('error')) mensaje('Usuario o contraseña incorrectos.',true);
 form.addEventListener('submit',async event => {
@@ -20,6 +21,7 @@ form.addEventListener('submit',async event => {
     const session = await response.json().catch(() => null);
     if (!response.ok) throw new Error(response.status === 401 ? 'Usuario o contraseña incorrectos.' : session?.errors?.join('\n') || 'No se pudo iniciar sesión. Inténtalo de nuevo.');
     sessionStorage.setItem(sessionKey,JSON.stringify(session));
+    sessionStorage.setItem('panda-catalogo.session',JSON.stringify({...session, expiresAt:Date.now() + session.expiresIn * 1000}));
     document.getElementById('clave').value = '';
     location.replace('/panel');
   } catch(error) {mensaje(error.message,true);}
@@ -27,12 +29,16 @@ form.addEventListener('submit',async event => {
 });
 async function revisarSesion() {
   let session;
-  try {session = JSON.parse(sessionStorage.getItem(sessionKey));} catch {sessionStorage.removeItem(sessionKey);}
+  try {session = JSON.parse(sessionStorage.getItem('panda-catalogo.session') || sessionStorage.getItem(sessionKey));}
+  catch {sessionStorage.removeItem(sessionKey); sessionStorage.removeItem('panda-catalogo.session');}
   if (!session?.accessToken) return;
   try {
     const response = await fetch('/api/auth/me',{credentials:'omit',headers:{Authorization:`Bearer ${session.accessToken}`}});
     if (response.ok) location.replace('/panel');
-    else if (response.status === 401 || response.status === 403) sessionStorage.removeItem(sessionKey);
+    else if (response.status === 401 || response.status === 403) {
+      sessionStorage.removeItem(sessionKey);
+      sessionStorage.removeItem('panda-catalogo.session');
+    }
   } catch { /* La pantalla permite reintentar el inicio de sesión. */ }
 }
 revisarSesion();

@@ -22,6 +22,11 @@ let cambiosPreparados = [];
 let pedidos = [];
 let cargandoPedidos = false;
 let pendientePedido = null;
+let cuentaActual = null;
+let cargandoInventario = false;
+let cargandoUsuarios = false;
+let listaUsuarios = [];
+let pendienteUsuario = null;
 
 function informar(mensaje, error = false) {
   const estado = $('estado');
@@ -33,7 +38,9 @@ function informar(mensaje, error = false) {
 function cerrarSesion(motivo = 'logout') {
   token = null;
   sessionStorage.removeItem(sessionKey);
-  location.replace(`/login?${motivo}=1`);
+  sessionStorage.removeItem('panda-catalogo.session');
+  const destino = admin ? '/panel' : '/mi-cuenta';
+  location.replace(`/gestion-catalogo/acceso?volver=${encodeURIComponent(destino)}&motivo=${encodeURIComponent(motivo)}`);
 }
 
 async function solicitud(url, method = 'GET', body) {
@@ -204,13 +211,14 @@ function limpiarEditor() {
   for (const input of formulario.querySelectorAll('[aria-invalid]')) input.removeAttribute('aria-invalid');
 }
 
-async function editar(id) {
-  const producto = await solicitud(`/api/productos/${id}`);
+function editar(producto) {
+  // The listing itself came from the API. Show the editor immediately rather
+  // than making the user wait for a second GET whose errors could be off-screen.
   limpiarEditor();
   agregarOpcion($('categoria'), producto.categoria);
-  for (const [campo, valor] of Object.entries(producto)) {
-    const input = $('producto').elements[campo];
-    if (input) input.value = valor;
+  const formulario = $('producto').elements;
+  for (const campo of ['id', 'nombre', 'categoria', 'precio', 'descripcion', 'imagen']) {
+    formulario[campo].value = producto[campo] ?? '';
   }
   $('tituloEditor').textContent = `Editar ${producto.nombre}`;
   $('editor').showModal();
@@ -235,7 +243,7 @@ function filaProducto(producto) {
   const acciones = document.createElement('td');
   const grupo = texto('div', '', 'row-actions');
   if (admin) {
-    const edicion = accion('Editar', 'secondary', () => editar(producto.id));
+    const edicion = accion('Editar', 'secondary', () => editar(producto));
     edicion.setAttribute('aria-label', `Editar ${producto.nombre}`);
     const eliminar = accion('Eliminar', 'ghost delete-action', () => {
       pendienteEliminar = producto;
@@ -250,6 +258,9 @@ function filaProducto(producto) {
     grupo.append(texto('span', 'Solo consulta', 'read-only'));
   }
   acciones.append(grupo);
+  categoria.dataset.label = 'Categoría';
+  precio.dataset.label = 'Precio';
+  acciones.dataset.label = 'Acciones';
   fila.append(principal, categoria, precio, acciones);
   return fila;
 }
@@ -421,10 +432,343 @@ async function cargarPedidos() {
   }
 }
 
+// Los módulos nuevos consumen datos del servidor; no se muestran métricas ficticias.
+function informarModulo(id, mensaje = '', error = false) {
+  const elemento = $(id);
+  elemento.textContent = mensaje;
+  elemento.hidden = !mensaje;
+  elemento.className = `app-notice ${error ? 'error' : 'neutral'}`;
+}
+
+async function cargarMetricasOperativas() {
+  if (!admin) return;
+  try {
+    const datos = await solicitud('/api/admin/resumen');
+    $('kpiPendientes').textContent = datos.pendientes;
+    $('kpiSinStock').textContent = datos.sinStockDefinido;
+    $('kpiStockBajo').textContent = datos.stockBajo;
+    $('kpiUsuarios').textContent = datos.usuariosActivos;
+    $('operacionesMetricas').hidden = false;
+  } catch (error) {
+    // El catálogo sigue disponible si una métrica falla.
+    informar(error.message, true);
+  }
+}
+
+const nombresStock = {
+  SIN_CONFIGURAR: 'Sin límite', AGOTADO: 'Agotada', BAJO: 'Pocas porciones', DISPONIBLE: 'Disponible'
+};
+function renderInventario(items) {
+  const tbody = $('filasInventario');
+  tbody.replaceChildren();
+  for (const item of items) {
+    const fila = document.createElement('tr');
+    const nombre = document.createElement('td');
+    nombre.append(texto('strong', item.nombre), texto('small', item.categoria, 'operations-muted'));
+    const estado = document.createElement('td');
+    estado.append(texto('span', nombresStock[item.estado] ?? item.estado, `stock-tag ${item.estado.toLowerCase()}`));
+    const stock = document.createElement('input');
+    const minimo = document.createElement('input');
+    for (const [entrada, valor, etiqueta] of [[stock, item.stockActual, 'Porciones disponibles'], [minimo, item.stockMinimo, 'Umbral de aviso']]) {
+      entrada.type = 'number'; entrada.min = '0'; entrada.step = '1'; entrada.max = '999999';
+      entrada.required = true; entrada.value = valor ?? '';
+      entrada.className = 'operations-number';
+      entrada.setAttribute('aria-label', `${etiqueta} de ${item.nombre}`);
+    }
+    stock.placeholder = 'Sin límite'; minimo.placeholder = 'Ej. 5';
+    const guardar = accion('Guardar límite', 'secondary', async () => {
+      const cantidad = Number(stock.value);
+      const umbral = Number(minimo.value);
+      if (!stock.value.trim() || !minimo.value.trim() || !Number.isInteger(cantidad) || !Number.isInteger(umbral)
+          || cantidad < 0 || umbral < 0 || cantidad > 999999 || umbral > 999999) {
+        informarModulo('estadoInventario', 'Indica porciones disponibles y umbral de aviso como enteros de 0 a 999999.', true);
+        stock.focus(); return;
+      }
+      const actualizado = await solicitud(`/api/admin/inventario/${item.id}`, 'PATCH', {stockActual: cantidad, stockMinimo: umbral});
+      stock.value = actualizado.stockActual;
+      minimo.value = actualizado.stockMinimo;
+      item.stockActual = actualizado.stockActual;
+      item.stockMinimo = actualizado.stockMinimo;
+      item.estado = actualizado.estado;
+      estado.replaceChildren(texto('span', nombresStock[actualizado.estado] ?? actualizado.estado,
+        `stock-tag ${actualizado.estado.toLowerCase()}`));
+      quitar.hidden = false;
+      informarModulo('estadoInventario', `Límite de porciones de «${item.nombre}» guardado.`);
+      void cargarMetricasOperativas();
+    });
+    const quitar = accion('Quitar límite', 'ghost', async () => {
+      const actualizado = await solicitud(`/api/admin/inventario/${item.id}`, 'PATCH', {sinLimite: true});
+      stock.value = ''; minimo.value = '';
+      item.stockActual = actualizado.stockActual;
+      item.stockMinimo = actualizado.stockMinimo;
+      item.estado = actualizado.estado;
+      estado.replaceChildren(texto('span', nombresStock[actualizado.estado] ?? actualizado.estado,
+        `stock-tag ${actualizado.estado.toLowerCase()}`));
+      quitar.hidden = true;
+      informarModulo('estadoInventario', `«${item.nombre}» vuelve a admitir pedidos sin cupo configurado.`);
+      void cargarMetricasOperativas();
+    });
+    quitar.hidden = item.stockActual == null;
+    guardar.setAttribute('aria-label', `Guardar límite de porciones de ${item.nombre}`);
+    quitar.setAttribute('aria-label', `Quitar límite de porciones de ${item.nombre}`);
+    const botones = document.createElement('div'); botones.className = 'availability-actions'; botones.append(guardar, quitar);
+    const celdaStock = document.createElement('td'); celdaStock.dataset.label = 'Porciones disponibles'; celdaStock.append(stock);
+    const celdaMinimo = document.createElement('td'); celdaMinimo.dataset.label = 'Avisar desde'; celdaMinimo.append(minimo);
+    const accionCelda = document.createElement('td'); accionCelda.dataset.label = 'Acciones'; accionCelda.append(botones);
+    nombre.dataset.label = 'Producto';
+    estado.dataset.label = 'Estado';
+    fila.append(nombre, estado, celdaStock, celdaMinimo, accionCelda);
+    tbody.append(fila);
+  }
+  if (!items.length) {
+    const fila = document.createElement('tr'); const vacio = texto('td', 'Aún no hay productos en el catálogo.');
+    vacio.colSpan = 5; fila.append(vacio); tbody.append(fila);
+  }
+}
+
+async function cargarInventario() {
+  if (!admin || cargandoInventario) return;
+  cargandoInventario = true;
+  $('actualizarInventario').disabled = true;
+  try {
+    const items = await solicitud('/api/admin/inventario');
+    renderInventario(items);
+    informarModulo('estadoInventario');
+  } catch (error) { informarModulo('estadoInventario', error.message, true); }
+  finally { cargandoInventario = false; $('actualizarInventario').disabled = false; }
+}
+
+function nombreDeCuenta(usuario) {
+  if (typeof usuario?.nombreCompleto === 'string' && usuario.nombreCompleto.trim()) {
+    return usuario.nombreCompleto.trim();
+  }
+  return usuario?.roles?.some(rol => (typeof rol === 'string' ? rol : rol.authority) === 'ROLE_ADMIN')
+    ? 'Administrador' : 'Sin nombre registrado';
+}
+
+function actualizarTarjetaPerfil() {
+  if (!cuentaActual) return;
+  const nombre = nombreDeCuenta(cuentaActual);
+  $('perfilNombre').textContent = nombre;
+  $('perfilUsuario').textContent = `Usuario de acceso: @${cuentaActual.username}`;
+  $('perfilNombreCompleto').value = cuentaActual.nombreCompleto ?? '';
+  $('perfilRol').textContent = admin ? 'Administrador' : 'Cliente / usuario';
+  $('perfilAcceso').textContent = admin ? 'Gestión completa' : 'Mis pedidos y perfil';
+  $('perfilEstadoCuenta').textContent = cuentaActual.enabled === false ? 'Cuenta suspendida' : 'Cuenta activa';
+  const nombreIniciales = (cuentaActual.nombreCompleto || '').trim();
+  $('perfilAvatar').textContent = nombreIniciales
+    ? nombreIniciales.split(/\s+/).slice(0, 2).map(parte => parte[0].toLocaleUpperCase('es-PE')).join('')
+    : admin ? 'AD' : 'PB';
+  const nombreCorto = nombreIniciales ? nombreIniciales.split(/\s+/)[0] : admin ? 'administrador' : 'cliente';
+  $('bienvenidaUsuario').textContent = nombreCorto;
+  $('cuentaBienvenida').textContent = nombreCorto;
+  $('cuentaNombrePerfil').textContent = nombreIniciales
+    ? `Nombre: ${cuentaActual.nombreCompleto}. Puedes actualizarlo cuando quieras.`
+    : 'Todavía no has registrado tu nombre completo. Agrégalo desde Mi perfil.';
+}
+
+function renderUsuarios() {
+  const filtro = $('buscarUsuario').value.toLocaleLowerCase('es-PE').trim();
+  const tbody = $('filasUsuarios'); tbody.replaceChildren();
+  const visibles = listaUsuarios.filter(u =>
+    `${u.username} ${u.nombreCompleto || ''}`.toLocaleLowerCase('es-PE').includes(filtro));
+  $('cuentasVisibles').textContent = `${visibles.length} ${visibles.length === 1 ? 'cuenta' : 'cuentas'}`;
+  for (const item of visibles) {
+    const fila = document.createElement('tr');
+    const nombre = document.createElement('td');
+    const identidad = texto('div', '', 'user-identity');
+    identidad.append(texto('strong', nombreDeCuenta(item), 'user-display-name'),
+      texto('span', `@${item.username}`, 'operations-muted'));
+    nombre.append(identidad);
+    const rol = texto('td', item.roles.includes('ROLE_ADMIN') ? 'Administrador' : 'Cliente');
+    const estado = document.createElement('td');
+    estado.append(texto('span', item.enabled ? 'Activa' : 'Suspendida', `stock-tag ${item.enabled ? 'disponible' : 'agotado'}`));
+    const botones = document.createElement('td');
+    if (item.username === cuentaActual?.username) {
+      botones.append(texto('span', 'Tu cuenta', 'current-account-tag'));
+    } else {
+      const accionTexto = item.enabled ? 'Suspender' : 'Habilitar';
+      const boton = accion(accionTexto, item.enabled ? 'secondary suspend-action' : 'primary', () => {
+        pendienteUsuario = item;
+        $('tituloConfirmarUsuario').textContent = item.enabled ? '¿Suspender esta cuenta?' : '¿Habilitar esta cuenta?';
+        $('detalleConfirmarUsuario').textContent = `${nombreDeCuenta(item)} (@${item.username}) ${
+          item.enabled ? 'no podrá iniciar sesión hasta que vuelvas a habilitarla.' : 'podrá iniciar sesión nuevamente.'}`;
+        $('aplicarUsuario').textContent = item.enabled ? 'Suspender cuenta' : 'Habilitar cuenta';
+        $('aplicarUsuario').className = `app-button ${item.enabled ? 'danger' : 'primary'}`;
+        $('errorConfirmarUsuario').hidden = true;
+        $('confirmarUsuario').showModal();
+        $('volverUsuario').focus();
+      });
+      botones.append(boton);
+    }
+    for (const [celda, titulo] of [[nombre, 'Cuenta'], [rol, 'Perfil'], [estado, 'Estado'], [botones, 'Acción']]) {
+      celda.dataset.label = titulo;
+    }
+    fila.append(nombre, rol, estado, botones);
+    tbody.append(fila);
+  }
+  if (!visibles.length) {
+    const fila = document.createElement('tr'); const vacio = texto('td', 'No encontramos cuentas con ese nombre.');
+    vacio.colSpan = 4; fila.append(vacio); tbody.append(fila);
+  }
+}
+
+async function cargarUsuarios() {
+  if (!admin || cargandoUsuarios) return;
+  cargandoUsuarios = true;
+  $('actualizarUsuarios').disabled = true;
+  try {
+    listaUsuarios = await solicitud('/api/admin/usuarios');
+    renderUsuarios();
+    informarModulo('estadoUsuarios');
+  } catch (error) { informarModulo('estadoUsuarios', error.message, true); }
+  finally { cargandoUsuarios = false; $('actualizarUsuarios').disabled = false; }
+}
+
+$('formDatosPerfil').addEventListener('submit', async event => {
+  event.preventDefault();
+  const formulario = $('formDatosPerfil');
+  if (!formulario.reportValidity()) return;
+  const nombreCompleto = $('perfilNombreCompleto').value.trim().replace(/\s+/g, ' ');
+  if (nombreCompleto.length < 2 || nombreCompleto.length > 100
+      || !/^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u.test(nombreCompleto)) {
+    informarModulo('perfilDatosEstado', 'Escribe un nombre válido, con letras y espacios, sin números ni símbolos.', true);
+    $('perfilNombreCompleto').focus(); return;
+  }
+  const boton = formulario.querySelector('[type=submit]');
+  boton.disabled = true;
+  try {
+    const actualizado = await solicitud('/api/auth/profile', 'PATCH', {nombreCompleto});
+    cuentaActual.nombreCompleto = actualizado.nombreCompleto;
+    listaUsuarios = listaUsuarios.map(usuario => usuario.username === cuentaActual.username
+      ? {...usuario, nombreCompleto: actualizado.nombreCompleto} : usuario);
+    actualizarTarjetaPerfil();
+    if (admin) renderUsuarios();
+    informarModulo('perfilDatosEstado', 'Tus datos se guardaron correctamente.');
+  } catch (error) { informarModulo('perfilDatosEstado', error.message, true); }
+  finally { boton.disabled = false; }
+});
+
+$('volverUsuario').addEventListener('click', () => $('confirmarUsuario').close());
+$('aplicarUsuario').addEventListener('click', async () => {
+  if (!pendienteUsuario) return;
+  const usuario = pendienteUsuario;
+  const boton = $('aplicarUsuario');
+  boton.disabled = true;
+  $('volverUsuario').disabled = true;
+  $('errorConfirmarUsuario').hidden = true;
+  try {
+    const actualizado = await solicitud(`/api/admin/usuarios/${usuario.id}`, 'PATCH', {enabled: !usuario.enabled});
+    listaUsuarios = listaUsuarios.map(item => item.id === usuario.id ? actualizado : item);
+    $('confirmarUsuario').close();
+    renderUsuarios();
+    informarModulo('estadoUsuarios', `Acceso de @${usuario.username} ${actualizado.enabled ? 'habilitado' : 'suspendido'}.`);
+    void cargarMetricasOperativas();
+  } catch (error) { errorDialogo('errorConfirmarUsuario', error); }
+  finally { boton.disabled = false; $('volverUsuario').disabled = false; }
+});
+
+$('actualizarInventario').addEventListener('click', cargarInventario);
+$('actualizarUsuarios').addEventListener('click', cargarUsuarios);
+$('buscarUsuario').addEventListener('input', renderUsuarios);
+$('formPerfil').addEventListener('submit', async event => {
+  event.preventDefault();
+  const formulario = $('formPerfil');
+  if (!formulario.reportValidity()) return;
+  const actual = $('perfilActual').value;
+  const nueva = $('perfilNueva').value;
+  const confirmar = $('perfilConfirmacion').value;
+  if (nueva !== confirmar) {
+    informarModulo('perfilEstado', 'La confirmación no coincide con la nueva contraseña.', true);
+    $('perfilConfirmacion').focus(); return;
+  }
+  if (new TextEncoder().encode(nueva).length > 72 || nueva.length < 12) {
+    informarModulo('perfilEstado', 'Utiliza entre 12 caracteres y 72 bytes para la contraseña.', true);
+    $('perfilNueva').focus(); return;
+  }
+  const boton = formulario.querySelector('[type=submit]'); boton.disabled = true;
+  try {
+    await solicitud('/api/auth/password', 'PATCH', {actual, nueva});
+    formulario.reset();
+    // La nueva credencial se verifica al iniciar una nueva sesión.
+    cerrarSesion('password');
+  } catch (error) { informarModulo('perfilEstado', error.message, true); }
+  finally { boton.disabled = false; }
+});
+
+/** La cuenta consulta un único endpoint filtrado por el usuario autenticado.
+ *  No se utiliza /api/pedidos, reservado para el administrador. */
+async function cargarResumenCuenta() {
+  if (admin) return;
+  const boton = $('cuentaActualizarPedidos');
+  const mensaje = $('cuentaPedidosMensaje');
+  const lista = $('cuentaListaPedidos');
+  boton.disabled = true;
+  mensaje.hidden = false;
+  mensaje.textContent = 'Actualizando tus pedidos…';
+  lista.setAttribute('aria-busy', 'true');
+  mensaje.classList.remove('error');
+  try {
+    const items = await solicitud('/api/pedidos/mios');
+    const total = items.length;
+    const pendientes = items.filter(item => item.estado === 'RECIBIDO').length;
+    $('cuentaPedidosTotal').textContent = String(total);
+    $('cuentaPedidosPendientes').textContent = String(pendientes);
+    $('cuentaUltimoPedido').textContent = total ? `#${items[0].id}` : '—';
+    $('cuentaUltimoEstado').textContent = total
+      ? (estadosPedido[items[0].estado] ?? 'Estado pendiente de consulta')
+      : 'Aún no tienes pedidos';
+    lista.replaceChildren();
+    if (!total) {
+      const vacio = texto('div', '', 'cuenta-no-orders');
+      vacio.append(texto('strong', 'Aún no tienes pedidos.'),
+        texto('p', 'Cuando confirmes una bebida para recoger, aparecerá aquí.'));
+      const enlace = texto('a', 'Elegir mi primera bebida →', 'cuenta-all-orders');
+      enlace.href = '/gestion-catalogo/carta';
+      vacio.append(enlace);
+      lista.append(vacio);
+      mensaje.textContent = 'No hay pedidos registrados todavía.';
+      return;
+    }
+    for (const item of items.slice(0, 3)) {
+      const tarjeta = texto('article', '', 'cuenta-order');
+      const cabecera = texto('div', '', 'cuenta-order-top');
+      const detalles = document.createElement('div');
+      detalles.append(texto('strong', `Pedido N.º ${item.id}`));
+      const creado = item.creadoEn ? new Date(item.creadoEn) : null;
+      if (creado && !Number.isNaN(creado.getTime())) {
+        detalles.append(texto('small', fechaPedido.format(creado)));
+      }
+      const estado = texto('span', estadosPedido[item.estado] ?? 'Consultar estado',
+        `cuenta-order-state ${String(item.estado).toLowerCase()}`);
+      cabecera.append(detalles, estado);
+      const resumen = Array.isArray(item.items)
+        ? item.items.map(linea => `${linea.cantidad} × ${linea.nombre}`).join(' · ')
+        : '';
+      tarjeta.append(cabecera, texto('p', resumen || 'Pedido para recoger', 'cuenta-order-summary'));
+      const totalPedido = Number(item.total);
+      if (Number.isFinite(totalPedido)) {
+        tarjeta.append(texto('strong', moneda.format(totalPedido), 'cuenta-order-total'));
+      }
+      lista.append(tarjeta);
+    }
+    mensaje.textContent = `${total} ${total === 1 ? 'pedido registrado' : 'pedidos registrados'} en tu cuenta.`;
+  } catch (error) {
+    mensaje.textContent = `No pudimos consultar tus pedidos: ${error.message}`;
+    mensaje.classList.add('error');
+    return;
+  } finally {
+    lista.removeAttribute('aria-busy');
+    boton.disabled = false;
+  }
+}
+
+$('cuentaActualizarPedidos').addEventListener('click', cargarResumenCuenta);
+
 function mostrarVista(hash, enfocar = false) {
   const nueva = hash.slice(1);
-  const enlaces = [...$('navegacionPanel').querySelectorAll('a:not([hidden])')];
-  const vista = enlaces.some(enlace => enlace.hash === hash) ? nueva : 'resumen';
+  const enlaces = [...$('navegacionPanel').querySelectorAll('a[data-vista]:not([hidden])')];
+  const vista = enlaces.some(enlace => enlace.hash === hash) ? nueva : (admin ? 'resumen' : 'cuenta');
   if (vista === vistaActual) return;
   vistaActual = vista;
   $('estado').hidden = true;
@@ -439,31 +783,54 @@ function mostrarVista(hash, enfocar = false) {
   }
   if (enfocar) $(vista).querySelector('h1, h2').focus();
   if (vista === 'pedidos') void cargarPedidos();
+  if (vista === 'inventario') void cargarInventario();
+  if (vista === 'usuarios') void cargarUsuarios();
 }
 
 async function iniciarPanel() {
   let sesion;
   try {
-    sesion = JSON.parse(sessionStorage.getItem(sessionKey));
+    sesion = JSON.parse(sessionStorage.getItem('panda-catalogo.session') || sessionStorage.getItem(sessionKey));
   } catch {
     sessionStorage.removeItem(sessionKey);
   }
-  if (typeof sesion?.accessToken !== 'string' || !sesion.accessToken) {
-    location.replace('/login');
+  const destino = location.pathname === '/mi-cuenta' ? '/mi-cuenta' : '/panel';
+  if (typeof sesion?.accessToken !== 'string' || !sesion.accessToken
+      || typeof sesion.expiresAt !== 'number' || sesion.expiresAt <= Date.now()) {
+    location.replace(`/gestion-catalogo/acceso?volver=${encodeURIComponent(destino)}`);
     return;
   }
   token = sesion.accessToken;
   const cuenta = await solicitud('/api/auth/me');
-  admin = cuenta.roles.some(rol => rol.authority === 'ROLE_ADMIN');
-  for (const id of ['salir', 'rol', 'navegacionPanel']) $(id).hidden = false;
-  for (const id of ['nuevo', 'navLote', 'navPedidos']) $(id).hidden = !admin;
-  $('rol').textContent = admin ? 'Administrador' : 'Usuario';
-  $('panelTipo').textContent = admin ? 'Panel administrativo' : 'Panel de catálogo';
-  $('bienvenidaUsuario').textContent = cuenta.username;
+  cuentaActual = cuenta;
+  admin = Array.isArray(cuenta.roles) && cuenta.roles.some(rol =>
+    (typeof rol === 'string' ? rol : rol.authority) === 'ROLE_ADMIN');
+  document.body.classList.toggle('customer-space', !admin);
+  // /panel es el espacio administrativo; la cuenta del cliente tiene URL propia.
+  if (!admin && location.pathname === '/panel') {
+    location.replace(`/mi-cuenta${location.hash === '#perfil' ? '#perfil' : ''}`);
+    return;
+  }
+  if (admin && location.pathname === '/mi-cuenta') {
+    location.replace(`/panel${location.hash === '#perfil' ? '#perfil' : ''}`);
+    return;
+  }
+  actualizarTarjetaPerfil();
+  for (const id of ['salir', 'rol', 'navegacionPanel', 'navPerfil']) $(id).hidden = false;
+  for (const id of ['nuevo', 'navLote', 'navPedidos', 'navInventario', 'navUsuarios', 'navResumen', 'navCatalogo', 'abrirCartaPublica', 'abrirCrudAngular']) $(id).hidden = !admin;
+  for (const id of ['navCuenta', 'navCartaCliente', 'navCarritoCliente', 'navMisPedidosCliente']) $(id).hidden = admin;
+  $('rol').textContent = admin ? 'Administrador' : 'Cliente';
+  $('panelTipo').textContent = admin ? 'Panel administrativo' : 'Mi cuenta';
   document.title = `${$('panelTipo').textContent} | Panda Bobba`;
 
-  await Promise.all([listar(), cargarCategorias(), admin ? cargarPrecios() : undefined]);
-  mostrarVista(location.hash);
+  if (admin) {
+    await Promise.all([listar(), cargarCategorias(), cargarPrecios()]);
+    mostrarVista(location.hash);
+    void cargarMetricasOperativas();
+  } else {
+    mostrarVista(location.hash);
+    await cargarResumenCuenta();
+  }
 }
 
 conectar('filtros', async () => {
@@ -587,7 +954,8 @@ $('aplicarPedido').addEventListener('click', async () => {
 });
 
 for (const [dialogo, boton] of [
-  ['confirmarEliminar', 'eliminarConfirmado'], ['confirmarPrecios', 'aplicarPrecios'], ['confirmarPedido', 'aplicarPedido']
+  ['confirmarEliminar', 'eliminarConfirmado'], ['confirmarPrecios', 'aplicarPrecios'],
+  ['confirmarPedido', 'aplicarPedido'], ['confirmarUsuario', 'aplicarUsuario']
 ]) {
   $(dialogo).addEventListener('cancel', event => {
     if ($(boton).disabled) event.preventDefault();
