@@ -5,8 +5,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
 public class GestionController {
-    @GetMapping("/panel")
+    @GetMapping({"/panel", "/mi-cuenta"})
     public String panel() {
+        // Ambos espacios comparten el perfil y la API. El rol decide qué experiencia mostrar.
         return "gestion";
     }
 

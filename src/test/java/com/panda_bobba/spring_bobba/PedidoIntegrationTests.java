@@ -59,6 +59,75 @@ class PedidoIntegrationTests {
     }
 
     @Test
+    void validaNombreYCelularDelPedidoTambienEnLaApi() throws Exception {
+        var token = autenticar("user");
+        var base = new java.util.LinkedHashMap<String, Object>();
+        base.put("solicitudId", UUID.randomUUID());
+        base.put("nombre", "María-José O'Connor");
+        base.put("telefono", "987654321");
+        // Si los datos personales fallan, la API responde 400 antes de consultar el catálogo.
+        base.put("items", List.of(Map.of("productoId", 1, "cantidad", 1, "precioUnitario", 9)));
+        for (var invalido : List.of("12345678", "abcdefgh9", "187654321", "9876543210", "+51 987 654 321")) {
+            base.put("telefono", invalido);
+            mvc.perform(post("/api/pedidos").header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(base)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.telefono").isString());
+        }
+        base.put("telefono", "987654321");
+        for (var invalido : List.of("Juan 123", "Ana??", "Rosa*Pérez")) {
+            base.put("nombre", invalido);
+            mvc.perform(post("/api/pedidos").header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(base)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.nombre").isString());
+        }
+    }
+
+    @Test
+    void administradorConsultaCartaYGestionaPedidosPeroNoCompra() throws Exception {
+        var bebida = crearProducto("Latte para control de roles", "Caliente", 9.00);
+        var orden = solicitud(List.of(new Seleccion(bebida.getIdJPA(), 1, new BigDecimal("9.00"))));
+        var cuerpo = json.writeValueAsString(orden);
+        var admin = autenticar("admin");
+        var cliente = autenticar("user");
+        var totalAnterior = pedidos.count();
+
+        // La carta sigue accesible al administrador para supervisar precios e imagenes.
+        mvc.perform(get("/api/carta/{id}", bebida.getIdJPA()).header("Authorization", admin))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.nombre").value("Latte para control de roles"));
+        // Aunque escriba la URL o use un cliente HTTP, ROLE_ADMIN no puede comprar.
+        mvc.perform(post("/api/pedidos").header("Authorization", admin)
+                .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.message").value("Tu rol no permite realizar esta operación."));
+        mvc.perform(get("/api/pedidos/mios").header("Authorization", admin))
+            .andExpect(status().isForbidden());
+        assertThat(pedidos.count()).isEqualTo(totalAnterior);
+
+        // El cliente si puede crear y consultar sus propios pedidos.
+        var respuesta = mvc.perform(post("/api/pedidos").header("Authorization", cliente)
+                .contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.estado").value("RECIBIDO"))
+            .andReturn().getResponse();
+        var id = json.readTree(respuesta.getContentAsString()).get("id").longValue();
+        mvc.perform(get("/api/pedidos/mios").header("Authorization", cliente))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id == " + id + ")]").isNotEmpty());
+
+        // El administrador conserva el control operativo de los pedidos existentes.
+        mvc.perform(get("/api/pedidos").header("Authorization", admin))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id == " + id + ")]").isNotEmpty());
+        mvc.perform(patch("/api/pedidos/{id}", id).header("Authorization", admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"estado\":\"ENTREGADO\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.estado").value("ENTREGADO"));
+    }
+
+    @Test
     void cartaYPanelEncuentranProductosGuardadosConCategoriasAnteriores() throws Exception {
         var producto = crearProducto("Espuma % de temporada", "Especiales", 8.125);
         var admin = autenticar("admin");
@@ -103,6 +172,15 @@ class PedidoIntegrationTests {
         var id = datos.get("id").longValue();
         assertThat(Instant.parse(datos.get("creadoEn").asText())).isBeforeOrEqualTo(Instant.now());
         assertThat(pedidos.findById(id).orElseThrow().getUsuario()).isEqualTo(cuenta);
+        // El cliente puede consultar su pedido después de abandonar la pantalla del recibo.
+        mvc.perform(get("/api/pedidos/mios")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/pedidos/mios").header("Authorization", token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id == " + id + ")].nombre", hasItem(orden.nombre())));
+        // No se puede consultar el pedido de otra cuenta, aunque conozca su ID.
+        mvc.perform(get("/api/pedidos/mios").header("Authorization", autenticar("user")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id == " + id + ")]").isEmpty());
 
         bebida.setPriceJPA(7.50);
         bebida.setNameJPA("Granizado especial");
@@ -229,7 +307,7 @@ class PedidoIntegrationTests {
     private Solicitud solicitud(List<Seleccion> items) {
         var id = UUID.randomUUID();
         solicitudesCreadas.add(id);
-        return new Solicitud(id, "Cliente de prueba", "+51 987 654 321", items);
+        return new Solicitud(id, "Cliente de prueba", "987654321", items);
     }
 
     private String autenticar(String usuario) throws Exception {

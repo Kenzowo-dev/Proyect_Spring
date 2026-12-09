@@ -155,6 +155,9 @@ public class DataInitializer implements CommandLineRunner {
             producto.setImageURLJPA(imagen);
             producto.setPriceJPA(precio);
             producto.setCategoryJPA(categoria);
+            // Stock ficticio de la demostración: los registros ya existentes se respetan.
+            producto.setStockActual(25);
+            producto.setStockMinimo(5);
             productoRepository.save(producto);
         }
     }

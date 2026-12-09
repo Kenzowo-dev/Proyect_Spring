@@ -15,7 +15,7 @@ import { errorMessage } from './products';
       <div class="login-body">
         <h1 id="login-title">Iniciar sesión</h1>
         @if (storefrontPath() === '/carrito') { <p>Ingresa para confirmar tu pedido.</p> }
-        @if (expired()) { <p class="notice" role="status">Tu sesión ha terminado. Ingresa nuevamente para continuar.</p> }
+        @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
           <div class="field">
             <label for="username">Usuario</label>
@@ -40,7 +40,9 @@ import { errorMessage } from './products';
             {{ busy() ? 'Iniciando sesión…' : 'Iniciar sesión' }}
           </button>
         </form>
-        <p class="auth-support">¿Aún no tienes cuenta? <a routerLink="/registro" [queryParams]="{ volver: storefrontPath() ?? '/carta' }">Crear cuenta</a></p>
+        @if (!panelAccess()) {
+          <p class="auth-support">¿Aún no tienes cuenta? <a routerLink="/registro" [queryParams]="{ volver: accountAccess() ? '/mi-cuenta' : (storefrontPath() ?? '/carta') }">Crear cuenta</a></p>
+        }
       </div>
     </section>
   `,
@@ -52,7 +54,17 @@ export class Login {
   private readonly destroy = inject(DestroyRef);
   private readonly params = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   readonly storefrontPath = computed(() => storefrontReturnPath(this.params().get('volver')));
-  readonly expired = computed(() => this.params().get('motivo') === 'sesion');
+  readonly panelAccess = computed(() => this.params().get('volver') === '/panel');
+  readonly accountAccess = computed(() => this.params().get('volver') === '/mi-cuenta');
+  readonly notice = computed(() => {
+    switch (this.params().get('motivo')) {
+      case 'sesion': return 'Tu sesión ha terminado. Inicia sesión nuevamente.';
+      case 'logout': return 'Cerraste sesión correctamente.';
+      case 'password': return 'Tu contraseña se actualizó. Ingresa con la nueva contraseña.';
+      case 'error': return 'Inicia sesión para continuar.';
+      default: return '';
+    }
+  });
   readonly busy = signal(false);
   readonly error = signal('');
   readonly form = inject(FormBuilder).nonNullable.group({
@@ -73,7 +85,21 @@ export class Login {
       finalize(() => this.busy.set(false)),
     ).subscribe({
       next: () => {
-        const destination = this.storefrontPath() ?? managementReturnPath(this.params().get('volver')) ?? '/productos';
+        const account = this.auth.session();
+        const esAdmin = account !== null && account.roles.includes('ROLE_ADMIN');
+        if (esAdmin && (this.storefrontPath() === '/carrito' || this.storefrontPath() === '/mis-pedidos')) {
+          window.location.assign('/panel');
+          return;
+        }
+        if (this.accountAccess() || this.panelAccess()) {
+          window.location.assign(esAdmin ? '/panel' : '/mi-cuenta');
+          return;
+        }
+        if (esAdmin && !this.storefrontPath() && !managementReturnPath(this.params().get('volver'))) {
+          window.location.assign('/panel');
+          return;
+        }
+        const destination = this.storefrontPath() ?? managementReturnPath(this.params().get('volver')) ?? '/carta';
         void this.router.navigateByUrl(destination, { replaceUrl: true });
       },
       error: error => this.error.set(error instanceof HttpErrorResponse && error.status === 401

@@ -17,6 +17,9 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     @EntityGraph(attributePaths = "items")
     List<Pedido> findAllByOrderByCreadoEnDescIdDesc();
 
+    @EntityGraph(attributePaths = "items")
+    List<Pedido> findAllByUsuarioOrderByCreadoEnDescIdDesc(String usuario);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Pedido> findOneById(Long id);
 }

@@ -26,16 +26,18 @@ export class AuthService {
     return this.openSession('/api/auth/login', username, password);
   }
 
-  register(username: string, password: string) {
-    return this.openSession('/api/auth/register', username, password);
+  register(username: string, password: string, nombreCompleto: string) {
+    return this.openSession('/api/auth/register', username, password, nombreCompleto);
   }
 
-  private openSession(endpoint: string, username: string, password: string) {
-    return this.http.post<LoginResponse>(endpoint, { username, password }).pipe(
+  private openSession(endpoint: string, username: string, password: string, nombreCompleto?: string) {
+    return this.http.post<LoginResponse>(endpoint, { username, password, ...(nombreCompleto === undefined ? {} : { nombreCompleto }) }).pipe(
       tap(({ accessToken, expiresIn, username, roles }) => {
         const session = { accessToken, expiresAt: Date.now() + expiresIn * 1000, username, roles };
         this.current.set(session);
         try {
+          // Una sesión nueva de Angular reemplaza cualquier sesión anterior del panel clásico.
+          sessionStorage.removeItem('pandaBobba.session');
           sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
         } catch {
           // Use the in-memory session when storage is unavailable.
@@ -61,6 +63,7 @@ export class AuthService {
   private clearStoredSession() {
     try {
       sessionStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem('pandaBobba.session');
     } catch {
       // Browser storage may be unavailable.
     }
@@ -84,7 +87,7 @@ export class AuthService {
 
 export function storefrontReturnPath(value: string | null): string | null {
   const path = value?.split(/[?#]/, 1)[0] ?? '';
-  return /^\/(?:carta(?:\/\d+)?|carrito)$/.test(path) ? path : null;
+  return /^\/(?:carta(?:\/\d+)?|carrito|mis-pedidos)$/.test(path) ? path : null;
 }
 
 export function managementReturnPath(value: string | null): string | null {
@@ -100,6 +103,22 @@ export const administrator: CanActivateFn = () => inject(AuthService).activeSess
   ? true
   : inject(Router).createUrlTree(['/sin-permiso']);
 
+// La carta es pública y el carrito permite preparar una compra sin iniciar sesión.
+// Una sesión ADMIN solo puede supervisar la carta: no puede entrar al flujo de compra.
+export const cartForCustomer: CanActivateFn = () => inject(AuthService).activeSession()?.roles.includes('ROLE_ADMIN')
+  ? inject(Router).createUrlTree(['/carta'])
+  : true;
+
+// El historial pertenece exclusivamente al cliente autenticado.
+export const ordersForCustomer: CanActivateFn = () => {
+  const session = inject(AuthService).activeSession();
+  const router = inject(Router);
+  if (!session) return router.createUrlTree(['/acceso'], { queryParams: { volver: '/mis-pedidos' } });
+  return session.roles.includes('ROLE_USER') && !session.roles.includes('ROLE_ADMIN')
+    ? true
+    : router.createUrlTree(['/carta']);
+};
+
 export const apiAuthInterceptor: HttpInterceptorFn = (request, next) => {
   if (!request.url.startsWith('/api/') || request.url === '/api/auth/login'
       || request.url === '/api/auth/register'
@@ -113,7 +132,7 @@ export const apiAuthInterceptor: HttpInterceptorFn = (request, next) => {
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && error.status === 401 && auth.session() === session) {
         auth.logout();
-        const destination = sendingOrder ? storefrontReturnPath(router.url) : managementReturnPath(router.url);
+        const destination = storefrontReturnPath(router.url) ?? managementReturnPath(router.url);
         if (destination && (!sendingOrder || destination === '/carrito')) {
           void router.navigate(['/acceso'], { queryParams: { motivo: 'sesion', volver: destination } });
         }

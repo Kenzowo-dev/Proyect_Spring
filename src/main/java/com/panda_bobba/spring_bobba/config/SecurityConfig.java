@@ -27,7 +27,7 @@ public class SecurityConfig {
                 .requestMatchers("/css/**", "/js/**", "/images/**").permitAll()
                 .requestMatchers("/gestion-catalogo", "/gestion-catalogo/**", "/actuator/health").permitAll()
                 .requestMatchers("/login", "/error").permitAll()
-                .requestMatchers("/panel", "/gestion", "/access-denied").permitAll()
+                .requestMatchers("/panel", "/mi-cuenta", "/gestion", "/access-denied").permitAll()
                 
                 // Rutas administrativas solo para ROLE_ADMIN
                 .requestMatchers("/admin/**").hasAuthority("ROLE_ADMIN")

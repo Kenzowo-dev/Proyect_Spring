@@ -38,6 +38,11 @@ public class PedidoApiController {
         return pedidos.listar();
     }
 
+    @GetMapping("/mios")
+    public List<Vista> misPedidos(Authentication cuenta) {
+        return pedidos.listarDeUsuario(cuenta.getName());
+    }
+
     @PatchMapping("/{id}")
     public Vista actualizarEstado(@PathVariable Long id, @Valid @RequestBody CambioEstado cambio) {
         return pedidos.actualizarEstado(id, cambio.estado());

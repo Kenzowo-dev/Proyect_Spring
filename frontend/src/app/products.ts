@@ -11,6 +11,7 @@ export interface ProductData {
 
 export interface Product extends ProductData {
   id: number;
+  disponible: boolean;
 }
 
 @Injectable({ providedIn: 'root' })

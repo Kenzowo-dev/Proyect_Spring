@@ -6,6 +6,9 @@ import java.util.List;
 import java.util.Map;
 import com.panda_bobba.spring_bobba.config.ApiSecurityConfig;
 import com.panda_bobba.spring_bobba.model.Role;
+import com.panda_bobba.spring_bobba.services.ValidacionCampos;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import com.panda_bobba.spring_bobba.repositories.UserRepository;
 import com.panda_bobba.spring_bobba.services.UserRegistrationService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -30,11 +33,16 @@ public class ApiAuthController {
     private final AuthenticationManager manager;
     private final JwtEncoder encoder;
     private final UserRegistrationService registration;
+    private final UserRepository usuarios;
+    private final PasswordEncoder passwords;
 
-    public ApiAuthController(AuthenticationManager manager, JwtEncoder encoder, UserRegistrationService registration) {
+    public ApiAuthController(AuthenticationManager manager, JwtEncoder encoder,
+                             UserRegistrationService registration, UserRepository usuarios, PasswordEncoder passwords) {
         this.manager = manager;
         this.encoder = encoder;
         this.registration = registration;
+        this.usuarios = usuarios;
+        this.passwords = passwords;
     }
 
     public record Login(@NotBlank String username, @NotBlank String password) {}
@@ -46,7 +54,11 @@ public class ApiAuthController {
         String username,
         @NotBlank(message = "Ingresa una contraseña.")
         @Size(min = 12, max = MAX_PASSWORD_BYTES, message = "Usa una contraseña de 12 a 72 caracteres.")
-        String password
+        String password,
+        @Size(min = 2, max = 100, message = "Utiliza entre 2 y 100 caracteres para el nombre completo")
+        @Pattern(regexp = ValidacionCampos.NOMBRE_PERSONA,
+            message = "El nombre solo debe contener letras, espacios, tildes, guiones o apóstrofes")
+        String nombreCompleto
     ) {}
 
     @PostMapping("/register")
@@ -54,7 +66,7 @@ public class ApiAuthController {
         if (datos.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
             return ApiExceptionHandler.invalidFields(Map.of("password", "Esta contraseña es demasiado larga. Usa hasta 72 bytes."));
         }
-        var user = registration.register(datos.username(), datos.password());
+        var user = registration.register(datos.username(), datos.password(), datos.nombreCompleto());
         return session(user.getUsername(), user.getRoles().stream().map(Role::getName).toList(), HttpStatus.CREATED);
     }
 
@@ -64,7 +76,16 @@ public class ApiAuthController {
         try {
             auth = manager.authenticate(new UsernamePasswordAuthenticationToken(login.username(), login.password()));
         } catch (AuthenticationException ex) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciales incorrectas");
+            // Solo revelamos el estado suspendido cuando se ha verificado la contraseña.
+            // Con contraseña incorrecta o usuario inexistente se conserva la respuesta genérica.
+            var candidate = usuarios.findByUsername(login.username())
+                .or(() -> usuarios.findByUsername(login.username().toLowerCase(java.util.Locale.ROOT)));
+            if (candidate.isPresent() && !candidate.get().isEnabled()
+                    && passwords.matches(login.password(), candidate.get().getPassword())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Tu cuenta está suspendida. Comunícate con el administrador de Panda Bobba.");
+            }
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario o contraseña incorrectos.");
         }
         return session(auth.getName(), auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).toList(), HttpStatus.OK);
     }
@@ -81,6 +102,10 @@ public class ApiAuthController {
 
     @GetMapping("/me")
     public Map<String, Object> me(Authentication auth) {
-        return Map.of("username", auth.getName(), "roles", auth.getAuthorities());
+        var usuario = usuarios.findByUsername(auth.getName())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Inicia sesión nuevamente."));
+        return Map.of("username", usuario.getUsername(), "roles", auth.getAuthorities(),
+            "nombreCompleto", usuario.getNombreCompleto() == null ? "" : usuario.getNombreCompleto(),
+            "enabled", usuario.isEnabled());
     }
 }

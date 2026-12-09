@@ -50,7 +50,7 @@
 
                 <div class="product-grid">
                     <article class="product-card reveal" th:each="producto, iter : ${productos}" th:style="'transition-delay:' + ${iter.index * 80} + 'ms'">
-                        <img th:src="${producto.imageURLJPA}" class="product-image" th:alt="${producto.nameJPA}">
+                        <img th:src="${producto.imageURLJPA}" class="product-image" th:alt="${producto.nameJPA}" loading="lazy" decoding="async" width="600" height="600">
                         <div class="product-body">
                             <span class="product-kicker">Recomendado</span>
                             <h3 class="product-title" th:text="${producto.nameJPA}">Producto</h3>

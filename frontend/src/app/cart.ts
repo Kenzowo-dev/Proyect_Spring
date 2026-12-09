@@ -98,16 +98,20 @@ export class Cart {
     const failure = this.orderFailure();
     return failure && failure.username === this.username() ? failure.message : '';
   });
-  readonly canSubmit = computed(() => Boolean(this.username()) && this.reviewed() && !this.busy()
-    && !this.pendingOrder() && this.lines().length > 0 && this.lines().every(line => line.disponible));
+  readonly canSubmit = computed(() => {
+    const roles = this.auth.session()?.roles ?? [];
+    return roles.includes('ROLE_USER') && !roles.includes('ROLE_ADMIN') && this.reviewed() && !this.busy()
+      && !this.pendingOrder() && this.lines().length > 0 && this.lines().every(line => line.disponible);
+  });
 
   quantity(id: number) {
     return this.lines().find(line => line.id === id)?.cantidad ?? 0;
   }
 
   add(product: Product) {
+    if (this.auth.activeSession()?.roles.includes('ROLE_ADMIN')) return false;
     const existing = this.quantity(product.id);
-    if (this.pendingOrder() || existing >= maxQuantity
+    if (product.disponible === false || this.pendingOrder() || existing >= maxQuantity
         || (!existing && this.lines().length >= maxProducts)) return false;
 
     const { id, nombre, imagen, precio } = product;
@@ -149,11 +153,12 @@ export class Cart {
         let availabilityChanged = false;
         const lines = this.state().lines.map(line => {
           const product = byId.get(line.id);
-          if (Boolean(product) !== line.disponible) availabilityChanged = true;
+          const available = product != null && product.disponible !== false;
+          if (available !== line.disponible) availabilityChanged = true;
           if (!product) return { ...line, disponible: false };
           const { nombre, imagen, precio } = product;
           if (line.precio !== precio) priceChanged = true;
-          return { ...line, nombre, imagen, precio, disponible: true };
+          return { ...line, nombre, imagen, precio, disponible: available };
         });
         this.updateLines(lines, priceChanged || availabilityChanged);
         if (priceChanged && !this.orderError()) {
@@ -167,7 +172,7 @@ export class Cart {
 
   submit(contact?: Contact) {
     const session = this.auth.activeSession();
-    if (!session || this.busy()) return;
+    if (!session || !session.roles.includes('ROLE_USER') || session.roles.includes('ROLE_ADMIN') || this.busy()) return;
 
     const pending = this.pendingOrder() ?? this.prepareOrder(contact);
     if (!pending) return;

@@ -109,7 +109,7 @@ class AvanceDosIntegrationTests {
             .andExpect(status().is3xxRedirection())
             .andExpect(redirectedUrl("/gestion-catalogo/"));
         for (var ruta : List.of("/", "/acceso", "/registro", "/productos", "/productos/nuevo",
-                "/productos/42", "/productos/42/editar", "/sin-permiso", "/carta", "/carta/42", "/carrito")) {
+                "/productos/42", "/productos/42/editar", "/sin-permiso", "/carta", "/carta/42", "/carrito", "/mis-pedidos")) {
             mvc.perform(get("/gestion-catalogo" + ruta))
                 .andExpect(status().isOk())
                 .andExpect(forwardedUrl("/gestion-catalogo/index.html"));
@@ -118,13 +118,23 @@ class AvanceDosIntegrationTests {
 
     @Test void pantallaDeGestionDisponible() throws Exception {
         mvc.perform(get("/gestion")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/panel"));
-        mvc.perform(get("/panel")).andExpect(status().isOk()).andExpect(view().name("gestion"));
-        mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(view().name("login"));
+        var htmlPanel = mvc.perform(get("/panel")).andExpect(status().isOk())
+            .andExpect(view().name("gestion")).andReturn().getResponse().getContentAsString();
+        assertThat(htmlPanel).contains("id=\"abrirCrudAngular\"", "href=\"/gestion-catalogo/productos\"");
+        mvc.perform(get("/mi-cuenta")).andExpect(status().isOk()).andExpect(view().name("gestion"));
+        var htmlCuenta = mvc.perform(get("/mi-cuenta")).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        assertThat(htmlCuenta).contains("id=\"cuenta\"", "id=\"cuentaListaPedidos\"", "id=\"navCuenta\"")
+            .contains("/gestion-catalogo/mis-pedidos", "id=\"formDatosPerfil\"", "id=\"formPerfil\"");
+        mvc.perform(get("/login")).andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/gestion-catalogo/acceso?volver=/panel"));
+        mvc.perform(get("/login").param("logout", "1")).andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/gestion-catalogo/acceso?volver=/panel&motivo=logout"));
         mvc.perform(get("/productos")).andExpect(status().is3xxRedirection())
             .andExpect(redirectedUrl("/gestion-catalogo/carta"));
         for (var ruta : List.of("/inicio", "/nosotros")) {
             var html = mvc.perform(get(ruta)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-            assertThat(html).contains("public-login-button", "href=\"/login\"");
+            assertThat(html).contains("public-login-button", "href=\"/gestion-catalogo/acceso?volver=/carta\"");
             assertThat(html).doesNotContain("href=\"/gestion\"", "href=\"/admin/productos\"");
         }
     }

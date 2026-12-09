@@ -20,6 +20,7 @@ export class Detail {
   private request?: Subscription;
   readonly storefront = this.route.snapshot.data['storefront'] === true;
   readonly admin = computed(() => !this.storefront && (this.auth.session()?.roles.includes('ROLE_ADMIN') ?? false));
+  readonly adminBrowsingCarta = computed(() => this.storefront && (this.auth.session()?.roles.includes('ROLE_ADMIN') ?? false));
   readonly cart = inject(Cart);
   readonly cartNotice = signal('');
   readonly product = signal<Product | null>(null);
@@ -51,6 +52,7 @@ export class Detail {
   }
 
   addToCart(product: Product) {
+    if (this.adminBrowsingCarta()) return;
     this.cartNotice.set(this.cart.add(product)
       ? `${product.nombre} en tu carrito (${this.cart.quantity(product.id)}).`
       : 'Alcanzaste el límite de esta bebida o del carrito.');

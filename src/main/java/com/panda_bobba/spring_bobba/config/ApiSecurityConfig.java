@@ -24,6 +24,8 @@ import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -31,7 +33,6 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.SecurityFilterChain;
@@ -70,12 +71,17 @@ public class ApiSecurityConfig {
 
     @Bean
     @Order(1)
-    SecurityFilterChain apiSecurity(HttpSecurity http, ObjectMapper json) throws Exception {
-        var authorities = new JwtGrantedAuthoritiesConverter();
-        authorities.setAuthoritiesClaimName("roles");
-        authorities.setAuthorityPrefix("");
+    SecurityFilterChain apiSecurity(HttpSecurity http, ObjectMapper json, UserDetailsService users) throws Exception {
         var converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(authorities);
+        // Los permisos deben reflejar el estado vigente en la BD, no solo el JWT emitido.
+        // Así deshabilitar una cuenta revoca inmediatamente su acceso a la API.
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            var user = users.loadUserByUsername(jwt.getSubject());
+            if (!user.isEnabled() || !user.isAccountNonLocked()) {
+                throw new OAuth2AuthenticationException("invalid_token");
+            }
+            return user.getAuthorities().stream().map(authority -> (GrantedAuthority) authority).toList();
+        });
 
         var bearerEntry = new BearerTokenAuthenticationEntryPoint();
         var bearerDenied = new BearerTokenAccessDeniedHandler();
@@ -85,7 +91,11 @@ public class ApiSecurityConfig {
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/carta", "/api/carta/*").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/pedidos").hasAnyRole("USER", "ADMIN")
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PATCH, "/api/auth/password", "/api/auth/profile").hasAnyRole("USER", "ADMIN")
+                // El personal administra pedidos existentes; solamente ROLE_USER puede comprar.
+                .requestMatchers(HttpMethod.POST, "/api/pedidos").hasRole("USER")
+                .requestMatchers(HttpMethod.GET, "/api/pedidos/mios").hasRole("USER")
                 .requestMatchers(HttpMethod.GET, "/api/pedidos").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/pedidos/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/productos", "/api/productos/*", "/api/categorias", "/api/auth/me")

@@ -79,10 +79,28 @@ class RegistroIntegrationTests {
     }
 
     @Test
+    void registroAdmiteNombreRealYPermaneceCompatibleConCuentasAnteriores() throws Exception {
+        fixtures.add("cliente-con-nombre");
+        var nombre = "María Valeria Flores";
+        register(Map.of("username", "cliente-con-nombre", "password", PASSWORD,
+            "nombreCompleto", nombre)).andExpect(status().isCreated());
+        var usuario = users.findByUsername("cliente-con-nombre").orElseThrow();
+        assertThat(usuario.getNombreCompleto()).isEqualTo(nombre);
+        var sesion = login("cliente-con-nombre", PASSWORD).andReturn().getResponse();
+        var jwt = "Bearer " + json.readTree(sesion.getContentAsString()).get("accessToken").asText();
+        mvc.perform(get("/api/auth/me").header("Authorization", jwt))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.nombreCompleto").value(nombre));
+    }
+
+    @Test
     void validaEntradasYRespetaLasCuentasExistentes() throws Exception {
         register(Map.of("username", "!cliente", "password", "corta")).andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.fieldErrors.username").isString())
             .andExpect(jsonPath("$.fieldErrors.password").isString());
+        register(Map.of("username", "nombre-invalido", "password", PASSWORD,
+            "nombreCompleto", "José 123??")).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors.nombreCompleto").isString());
         register(Map.of("username", "clave-larga", "password", "á".repeat(37))).andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.fieldErrors.password").isString());
         register(Map.of("username", "ADMIN", "password", PASSWORD)).andExpect(status().isConflict());

@@ -25,14 +25,14 @@ public class ProductoApiService {
         @NotBlank(message="Ingresa la categoría") @Size(max=50, message="Usa máximo 50 caracteres") String categoria,
         @NotNull(message="Ingresa el precio") @Positive(message="El precio debe ser mayor que cero") Double precio,
         @NotBlank(message="Ingresa la ruta de la imagen") @Size(max=255, message="Usa máximo 255 caracteres") @Pattern(regexp="(?:/images/|https://)[^\\s]+", message="Usa /images/ o una URL HTTPS") String imagen) {}
-    public record Vista(Long id, String nombre, String descripcion, String categoria, double precio, String imagen) {
+    public record Vista(Long id, String nombre, String descripcion, String categoria, double precio, String imagen, boolean disponible) {
         public static Vista de(ProductoJPA p) {
-            return new Vista(p.getIdJPA(), p.getNameJPA(), p.getDescriptionJPA(), p.getCategoryJPA(), p.getPriceJPA(), p.getImageURLJPA());
+            return new Vista(p.getIdJPA(), p.getNameJPA(), p.getDescriptionJPA(), p.getCategoryJPA(), p.getPriceJPA(), p.getImageURLJPA(), p.getStockActual() == null || p.getStockActual() > 0);
         }
 
         public static Vista deCarta(ProductoJPA p) {
             return new Vista(p.getIdJPA(), p.getNameJPA(), p.getDescriptionJPA(), p.getCategoryJPA(),
-                p.getPrecioMoneda().doubleValue(), p.getImageURLJPA());
+                p.getPrecioMoneda().doubleValue(), p.getImageURLJPA(), p.getStockActual() == null || p.getStockActual() > 0);
         }
     }
     public record Cambio(@NotNull @Positive Long id, @NotNull @Positive Double precio) {}

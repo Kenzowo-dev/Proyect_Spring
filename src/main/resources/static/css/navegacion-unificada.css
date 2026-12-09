@@ -1,0 +1,80 @@
+/* Navegación consistente entre la carta Angular y los paneles.
+   Se carga después de mi-cuenta.css para no alterar la lógica ni los módulos. */
+.dashboard-app .app-topbar {
+  background: #fff;
+  border: 0;
+  border-radius: 24px;
+  min-height: 76px;
+  padding: 14px 20px;
+  gap: 12px 18px;
+  box-shadow: 0 2px 12px rgba(25,40,32,.035);
+}
+.dashboard-app .app-brand {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #176043;
+  min-width: 0;
+}
+.dashboard-app .app-brand img { border-radius: 50%; width: 40px; height: 40px; }
+.dashboard-app .app-brand small { font-size: .84rem; font-weight: 600; color: #526b5a; margin-top: 3px; }
+.dashboard-app .dashboard-tabs {
+  gap: 4px;
+  padding: 4px;
+  border-radius: 18px;
+  background: #f3f4ef;
+}
+.dashboard-app .dashboard-tabs a {
+  border-radius: 14px;
+  padding: .58rem .88rem;
+  font-size: .97rem;
+  font-weight: 750;
+  line-height: 1.35;
+}
+.dashboard-app .dashboard-tabs a.active {
+  background: #fff;
+  color: #176043;
+  box-shadow: 0 1px 4px rgba(25,40,32,.08);
+}
+.dashboard-app .topbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.dashboard-app .topbar-actions [hidden] { display: none !important; }
+.dashboard-app .public-preview-link {
+  background: #eff5ef;
+  border: 1px solid #c6d8c9;
+  color: #176043;
+  white-space: nowrap;
+  text-decoration: none;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.dashboard-app .public-preview-link:hover { background: #e0eee1; }
+.dashboard-app .topbar-actions #salir { border: 1px solid #e2e8e1; background: #fff; color: #176043; }
+.dashboard-app .topbar-actions #salir:hover { background: #f4f8f3; }
+@media (max-width: 1160px) {
+  .dashboard-app .app-topbar { flex-wrap: wrap; }
+  .dashboard-app .dashboard-tabs { order: 3; width: 100%; }
+}
+@media (max-width: 760px) {
+  .dashboard-app .app-topbar { padding: 12px; }
+  .dashboard-app .dashboard-tabs { min-width: 0; }
+  .dashboard-app .app-brand { font-size: 1.08rem; }
+  .dashboard-app .app-brand img { width: 34px; height: 34px; }
+  .dashboard-app .app-brand small { font-size: .8rem; }
+  .dashboard-app .public-preview-link { min-height: 38px; padding: 8px 10px; }
+  .dashboard-app .topbar-actions #salir { min-height: 38px; padding: 8px 10px; }
+  .dashboard-app .dashboard-tabs a { font-size: .9rem; padding: 9px 11px; }
+  .customer-space .dashboard-tabs { overflow: visible; flex-wrap: wrap; }
+}
+@media (max-width: 420px) {
+  .dashboard-app .app-topbar { gap: 10px; }
+  .dashboard-app .topbar-actions { margin-left: 0; }
+  .dashboard-app .dashboard-tabs a { flex: 1 1 auto; text-align: center; }
+  .dashboard-app .app-brand small { display: block; }
+}
