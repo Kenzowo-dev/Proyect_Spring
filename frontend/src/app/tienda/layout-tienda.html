@@ -1,0 +1,132 @@
+<a class="saltar" href="#contenido">Ir al contenido</a>
+
+@if (sesion.esAdmin()) {
+  <div class="franja-admin">
+    <div class="contenedor fila-entre">
+      <span>Estás viendo la tienda con tu cuenta de administrador. Las compras están desactivadas.</span>
+      <a class="btn btn-sm btn-claro" routerLink="/admin"><pb-icono nombre="panel" [tamano]="16" />Ir al panel</a>
+    </div>
+  </div>
+}
+
+<header class="cabecera" [class.con-sesion]="sesion.activa()">
+  <div class="contenedor barra">
+    <a class="marca" routerLink="/" aria-label="Panda Bobba, ir al inicio">
+      <img src="/images/icono.jpg" alt="" width="40" height="40">
+      <span>Panda Bobba</span>
+    </a>
+
+    <nav class="nav-principal" aria-label="Principal">
+      <a routerLink="/menu" routerLinkActive="activo" ariaCurrentWhenActive="page">Menú</a>
+      <a routerLink="/nosotros" routerLinkActive="activo" ariaCurrentWhenActive="page">Nosotros</a>
+      @if (sesion.esCliente()) {
+        <a routerLink="/pedidos" routerLinkActive="activo" ariaCurrentWhenActive="page">Mis pedidos</a>
+      }
+    </nav>
+
+    <div class="acciones">
+      @if (sesion.sesion(); as cuenta) {
+        <div class="cuenta" #cuenta>
+          <button type="button" class="btn btn-sm btn-fantasma boton-cuenta" (click)="menuCuenta.set(!menuCuenta())"
+            [attr.aria-expanded]="menuCuenta()" aria-controls="menu-cuenta">
+            <span class="avatar" aria-hidden="true">{{ sesion.nombreVisible().charAt(0).toUpperCase() }}</span>
+            <span class="saludo">Hola, {{ sesion.nombreVisible() }}</span>
+            <pb-icono nombre="abajo" [tamano]="16" />
+          </button>
+          @if (menuCuenta()) {
+            <div class="desplegable" id="menu-cuenta">
+              @if (sesion.esAdmin()) {
+                <a routerLink="/admin"><pb-icono nombre="panel" [tamano]="18" />Panel de administración</a>
+              } @else {
+                <a routerLink="/pedidos"><pb-icono nombre="recibo" [tamano]="18" />Mis pedidos</a>
+              }
+              <a routerLink="/cuenta"><pb-icono nombre="usuario" [tamano]="18" />Mi cuenta</a>
+              <hr class="separador">
+              <button type="button" (click)="salir()"><pb-icono nombre="salir" [tamano]="18" />Cerrar sesión</button>
+            </div>
+          }
+        </div>
+      } @else {
+        <a class="btn btn-sm btn-secundario solo-escritorio" routerLink="/ingresar">Ingresar</a>
+        <a class="btn btn-sm btn-primario solo-escritorio" routerLink="/registro">Crear cuenta</a>
+      }
+
+      @if (!sesion.esAdmin()) {
+        <button type="button" class="btn btn-icono btn-secundario boton-bolsa" (click)="abrirBolsa()"
+          [attr.aria-label]="'Tu pedido, ' + carrito.cantidad() + (carrito.cantidad() === 1 ? ' bebida' : ' bebidas')">
+          <pb-icono nombre="bolsa" />
+          @if (carrito.cantidad() > 0) {
+            <span class="contador cifra" aria-hidden="true">{{ carrito.cantidad() }}</span>
+          }
+        </button>
+      }
+
+      <button type="button" class="btn btn-icono btn-fantasma solo-movil" (click)="menuMovil.set(!menuMovil())"
+        [attr.aria-expanded]="menuMovil()" aria-controls="menu-movil" aria-label="Abrir menú">
+        <pb-icono [nombre]="menuMovil() ? 'cerrar' : 'menu'" />
+      </button>
+    </div>
+  </div>
+
+  @if (menuMovil()) {
+    <nav class="menu-movil" id="menu-movil" aria-label="Principal (móvil)">
+      <a routerLink="/menu">Menú</a>
+      <a routerLink="/nosotros">Nosotros</a>
+      @if (sesion.esCliente()) {
+        <a routerLink="/pedidos">Mis pedidos</a>
+      }
+      @if (!sesion.activa()) {
+        <div class="fila">
+          <a class="btn btn-secundario" routerLink="/ingresar">Ingresar</a>
+          <a class="btn btn-primario" routerLink="/registro">Crear cuenta</a>
+        </div>
+      }
+    </nav>
+  }
+</header>
+
+<main id="contenido" tabindex="-1">
+  <router-outlet />
+</main>
+
+<footer class="pie">
+  <div class="contenedor pie-rejilla">
+    <div class="pie-marca">
+      <a class="marca marca-clara" routerLink="/">
+        <img src="/images/icono.jpg" alt="" width="40" height="40">
+        <span>Panda Bobba</span>
+      </a>
+      <p>Bubble tea, matcha y café preparados al momento en {{ tienda.ciudad }} desde {{ tienda.inicioMarca }}.</p>
+    </div>
+    <div>
+      <h2 class="pie-titulo">Visítanos</h2>
+      <ul>
+        <li><pb-icono nombre="ubicacion" [tamano]="16" />{{ tienda.ciudad }}</li>
+        <li><pb-icono nombre="reloj" [tamano]="16" />{{ horario }}</li>
+      </ul>
+    </div>
+    <div>
+      <h2 class="pie-titulo">Pedidos</h2>
+      <ul>
+        <li><a routerLink="/menu">Ver el menú</a></li>
+        @if (sesion.esCliente()) {
+          <li><a routerLink="/pedidos">Mis pedidos</a></li>
+        } @else if (!sesion.activa()) {
+          <li><a routerLink="/registro">Crear una cuenta</a></li>
+        }
+        <li><a routerLink="/nosotros">Sobre Panda Bobba</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2 class="pie-titulo">Síguenos</h2>
+      <a class="instagram" [href]="tienda.instagram" target="_blank" rel="noopener noreferrer">
+        <pb-icono nombre="instagram" [tamano]="18" />{{ tienda.instagramUsuario }}
+      </a>
+    </div>
+  </div>
+  <div class="contenedor pie-final">
+    <span>© {{ anio }} Panda Bobba</span>
+  </div>
+</footer>
+
+<pb-bolsa />

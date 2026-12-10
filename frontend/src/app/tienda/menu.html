@@ -1,0 +1,74 @@
+<div class="contenedor">
+  <header class="encabezado">
+    <h1 class="display-xl">Menú</h1>
+    <div class="herramientas">
+      <label class="buscador">
+        <span class="sr-only">Buscar bebidas</span>
+        <pb-icono nombre="buscar" />
+        <input class="entrada" type="search" placeholder="Busca matcha, oreo, latte…" autocomplete="off"
+          [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)">
+      </label>
+      <label class="casilla texto-pequeno">
+        <input type="checkbox" [ngModel]="ocultarAgotadas()" (ngModelChange)="ocultarAgotadas.set($event)">
+        Ocultar agotadas
+      </label>
+    </div>
+  </header>
+
+  @if (productos() === null) {
+    <div class="cuerpo">
+      <div class="lateral"><div class="esqueleto" style="height: 180px"></div></div>
+      <div class="rejilla">
+        @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+          <div class="pila"><div class="esqueleto circulo"></div><div class="esqueleto" style="height: 18px; width: 70%"></div></div>
+        }
+      </div>
+    </div>
+  } @else if (fallo()) {
+    <p class="nota nota-error"><pb-icono nombre="alerta" />No pudimos cargar el menú. Revisa tu conexión y recarga la página.</p>
+  } @else {
+    <div class="cuerpo">
+      <nav class="lateral" aria-label="Categorías del menú">
+        <ul>
+          @for (grupo of grupos(); track grupo.ancla) {
+            <li>
+              <a [href]="'#' + grupo.ancla" [class.activa]="activa() === grupo.ancla"
+                (click)="$event.preventDefault(); irA(grupo.ancla)">
+                {{ grupo.nombre }} <span class="texto-suave cifra">{{ grupo.bebidas.length }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </nav>
+
+      <div class="secciones">
+        @for (grupo of grupos(); track grupo.ancla) {
+          <section [id]="grupo.ancla" [attr.aria-labelledby]="'titulo-' + grupo.ancla">
+            <div class="titulo-seccion">
+              <h2 class="display-m" [id]="'titulo-' + grupo.ancla">{{ grupo.nombre }}</h2>
+              @if (grupo.descripcion) {
+                <p class="texto-suave">{{ grupo.descripcion }}</p>
+              }
+            </div>
+            <div class="rejilla">
+              @for (bebida of grupo.bebidas; track bebida.id) {
+                <pb-tarjeta-bebida [producto]="bebida" />
+              }
+            </div>
+          </section>
+        } @empty {
+          <div class="vacio">
+            <span class="vacio-icono"><pb-icono nombre="buscar" [tamano]="28" /></span>
+            @if (busqueda()) {
+              <p>No encontramos bebidas con «{{ busqueda() }}». Prueba con otra palabra.</p>
+            } @else {
+              <p>No hay bebidas para mostrar con este filtro.</p>
+            }
+            <button type="button" class="btn btn-secundario" (click)="limpiar()">Ver todo el menú</button>
+          </div>
+        }
+        <p class="texto-mini texto-suave conteo" aria-live="polite">{{ total() }} {{ total() === 1 ? 'bebida' : 'bebidas' }}</p>
+      </div>
+    </div>
+  }
+</div>

@@ -104,38 +104,37 @@ class AvanceDosIntegrationTests {
                 .content(json.writeValueAsString(datos("No recrear",10)))).andExpect(status().isNotFound());
         } finally { repository.deleteById(id); }
     }
-    @Test void catalogoAngularAdmiteEntradasDirectas() throws Exception {
-        mvc.perform(get("/gestion-catalogo"))
-            .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/gestion-catalogo/"));
-        for (var ruta : List.of("/", "/acceso", "/registro", "/productos", "/productos/nuevo",
-                "/productos/42", "/productos/42/editar", "/sin-permiso", "/carta", "/carta/42", "/carrito", "/mis-pedidos")) {
-            mvc.perform(get("/gestion-catalogo" + ruta))
-                .andExpect(status().isOk())
-                .andExpect(forwardedUrl("/gestion-catalogo/index.html"));
+    @Test void rutasDeAngularDevuelvenLaAplicacionYLosEnlacesAntiguosRedirigen() throws Exception {
+        // Las rutas de la aplicación las resuelve Angular: Spring devuelve index.html.
+        for (var ruta : List.of("/", "/menu", "/menu/42", "/pagar", "/pedidos/7", "/cuenta", "/ingresar",
+                "/admin", "/admin/pedidos", "/admin/productos/nuevo", "/admin/productos/42", "/ruta-que-no-existe")) {
+            var respuesta = mvc.perform(get(ruta)).andExpect(status().isOk()).andReturn().getResponse();
+            // En "/" Spring Boot reenvía (forward) a index.html; MockMvc no ejecuta el reenvío.
+            if (respuesta.getForwardedUrl() != null) {
+                assertThat(respuesta.getForwardedUrl()).isEqualTo("index.html");
+            } else {
+                assertThat(respuesta.getContentAsString()).as(ruta).contains("<pb-raiz>");
+            }
+        }
+        // Un archivo que falta no se confunde con una ruta de Angular.
+        mvc.perform(get("/no-existe.js")).andExpect(status().isNotFound());
+        mvc.perform(get("/images/no-existe.jpg")).andExpect(status().isNotFound());
+
+        // Marcadores de la versión anterior.
+        var redirecciones = Map.of(
+            "/panel", "/admin", "/gestion", "/admin", "/mi-cuenta", "/cuenta", "/login", "/ingresar",
+            "/productos", "/menu", "/inicio", "/", "/gestion-catalogo/carta", "/menu",
+            "/gestion-catalogo/carta/5", "/menu/5", "/gestion-catalogo/productos/5/editar", "/admin/productos/5",
+            "/gestion-catalogo/mis-pedidos", "/pedidos");
+        for (var entrada : redirecciones.entrySet()) {
+            mvc.perform(get(entrada.getKey())).andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl(entrada.getValue()));
         }
     }
 
-    @Test void pantallaDeGestionDisponible() throws Exception {
-        mvc.perform(get("/gestion")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/panel"));
-        var htmlPanel = mvc.perform(get("/panel")).andExpect(status().isOk())
-            .andExpect(view().name("gestion")).andReturn().getResponse().getContentAsString();
-        assertThat(htmlPanel).contains("id=\"abrirCrudAngular\"", "href=\"/gestion-catalogo/productos\"");
-        mvc.perform(get("/mi-cuenta")).andExpect(status().isOk()).andExpect(view().name("gestion"));
-        var htmlCuenta = mvc.perform(get("/mi-cuenta")).andExpect(status().isOk())
-            .andReturn().getResponse().getContentAsString();
-        assertThat(htmlCuenta).contains("id=\"cuenta\"", "id=\"cuentaListaPedidos\"", "id=\"navCuenta\"")
-            .contains("/gestion-catalogo/mis-pedidos", "id=\"formDatosPerfil\"", "id=\"formPerfil\"");
-        mvc.perform(get("/login")).andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/gestion-catalogo/acceso?volver=/panel"));
-        mvc.perform(get("/login").param("logout", "1")).andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/gestion-catalogo/acceso?volver=/panel&motivo=logout"));
-        mvc.perform(get("/productos")).andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/gestion-catalogo/carta"));
-        for (var ruta : List.of("/inicio", "/nosotros")) {
-            var html = mvc.perform(get(ruta)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-            assertThat(html).contains("public-login-button", "href=\"/gestion-catalogo/acceso?volver=/carta\"");
-            assertThat(html).doesNotContain("href=\"/gestion\"", "href=\"/admin/productos\"");
-        }
+    @Test void sitioPublicoEnviaCabecerasDeSeguridad() throws Exception {
+        mvc.perform(get("/menu"))
+            .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+            .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("frame-ancestors 'none'")));
     }
 }

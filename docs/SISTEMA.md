@@ -1,51 +1,122 @@
 # Sistema Panda Bobba
 
-Panda Bobba tiene una carta pública en `/productos` y un panel de administración en `/panel`. La carta abre en Angular y permite consultar las bebidas y registrar pedidos para recojo.
+## Arquitectura
 
-## Funcionalidades
+Hay una sola aplicación web en Angular 21 y una API REST en Spring Boot 3.5. En producción, Spring Boot sirve los archivos de Angular desde `static/` y responde `index.html` en cualquier ruta que no sea un archivo ni empiece con `/api` (lo hace `WebConfig`). Así, una dirección como `/pedidos/12` funciona aunque se abra directo o se recargue la página.
 
-- Cualquier visitante puede buscar bebidas, abrir sus fichas y ajustar el carrito. Para confirmar el pedido, el cliente debe crear una cuenta o iniciar sesión. El carrito se conserva durante el acceso. El nombre y el teléfono se solicitan al confirmar, y el pago se realiza en tienda.
-- Un cliente con sesión puede consultar **Mis pedidos**, que carga su historial real desde la base de datos y muestra el estado RECIBIDO, ENTREGADO o CANCELADO. El administrador gestiona las entregas y cancelaciones. Cuando una bebida tiene un cupo de porciones configurado, cada pedido consume unidades y la cancelación las repone.
-- El rol `ADMIN` puede registrar, editar y eliminar fichas. Los formularios muestran errores por campo y la eliminación requiere confirmar el producto seleccionado.
-- El panel Thymeleaf incluye un resumen del catálogo, filtros por nombre, categoría y rango de precio, edición de precios en lote con vista previa, **disponibilidad de bebidas** (cupos opcionales y alertas), **usuarios** (consultar y suspender) y **mi perfil** (cambio de contraseña). El inicio presenta indicadores reales del backend.
+```
+Navegador (Angular)
+  ├─ guards: ordenan la navegación según la sesión y el rol
+  ├─ tokenInterceptor: agrega "Authorization: Bearer <JWT>" a las peticiones protegidas
+  └─ erroresInterceptor: 401 cierra la sesión y lleva a Ingresar; 403, 0 y 5xx muestran un aviso
+        │ HTTP + JSON
+Spring Boot
+  ├─ ApiSecurityConfig (/api/**): JWT RS256, sin sesión, permisos por rol en cada ruta
+  ├─ SecurityConfig (resto): sitio público con cabeceras de seguridad y Content-Security-Policy
+  ├─ Controladores REST → servicios con @Transactional → repositorios Spring Data JPA
+  └─ PasarelaPago (interfaz) → PasarelaSimulada en modo de prueba
+        │ JPA / Hibernate
+PostgreSQL (producción) · H2 en archivo (demo) · H2 en memoria (pruebas)
+```
+
+## Pantallas
+
+| Ruta | Pantalla | Acceso |
+|---|---|---|
+| `/` | Inicio | Público |
+| `/menu` | Menú por categorías con buscador | Público |
+| `/menu/:id` | Ficha de la bebida y personalización | Público (el administrador no puede agregar al pedido) |
+| `/nosotros` | Historia y equipo (datos de la tabla `members_charges`) | Público |
+| `/ingresar`, `/registro` | Ingreso y registro | Solo sin sesión |
+| `/pagar` | Recojo, datos de contacto y pago | Cliente |
+| `/pedidos` | Mis pedidos | Cliente |
+| `/pedidos/:id` | Seguimiento del pedido | Cliente dueño del pedido |
+| `/cuenta` | Datos y contraseña | Con sesión |
+| `/admin` | Resumen | Administrador |
+| `/admin/pedidos` | Tablero en curso e historial | Administrador |
+| `/admin/productos`, `/admin/productos/nuevo`, `/admin/productos/:id` | CRUD de productos | Administrador |
+| `/admin/categorias` | CRUD de categorías | Administrador |
+| `/admin/disponibilidad` | Porciones por bebida | Administrador |
+| `/admin/usuarios` | Cuentas | Administrador |
+| `/admin/perfil` | Datos y contraseña | Administrador |
+
+Si alguien entra a una ruta sin sesión, el guard lo manda a `/ingresar?volver=<ruta>` y después lo regresa. Si el rol no alcanza, ve `/sin-permiso`. Los guards son solo para la navegación: la API vuelve a revisar todo.
 
 ## API REST
 
-| Método | Ruta | Acceso | Respuesta exitosa |
-| --- | --- | --- | --- |
-| POST | `/api/auth/login` | Público | `200` con JWT, vigencia y roles |
-| POST | `/api/auth/register` | Público | `201` con la sesión del nuevo cliente |
-| GET | `/api/carta` | Público | Listado de bebidas |
-| GET | `/api/carta/{id}` | Público | Ficha de la bebida |
-| POST | `/api/pedidos` | `USER`, `ADMIN` | Registro del pedido en la cuenta autenticada |
-| GET | `/api/pedidos` | `ADMIN` | Listado de pedidos |
-| GET | `/api/pedidos/mios` | `USER`, `ADMIN` | Solo pedidos del usuario autenticado |
-| PATCH | `/api/pedidos/{id}` | `ADMIN` | Confirmación de entrega o cancelación |
-| GET | `/api/auth/me` | `USER`, `ADMIN` | `200` con identidad y roles |
-| PATCH | `/api/auth/password` | `USER`, `ADMIN` | `204` al cambiar clave actual por una nueva |
-| GET | `/api/admin/resumen` | `ADMIN` | Indicadores operativos |
-| GET | `/api/admin/inventario` | `ADMIN` | Cupos por bebida; sin límite si es NULL |
-| PATCH | `/api/admin/inventario/{id}` | `ADMIN` | Configura cupo/aviso o desactiva con `sinLimite:true` |
-| GET | `/api/admin/usuarios` | `ADMIN` | Lista de cuentas, roles y estado |
-| PATCH | `/api/admin/usuarios/{id}` | `ADMIN` | Habilita o suspende una cuenta |
-| GET | `/api/categorias` | `USER`, `ADMIN` | `200` con nombres de categorías |
-| GET | `/api/productos` | `USER`, `ADMIN` | `200` con listado filtrado |
-| GET | `/api/productos/{id}` | `USER`, `ADMIN` | `200` con la ficha |
-| POST | `/api/productos` | `ADMIN` | `201` con la ficha creada y la cabecera `Location` |
-| PUT | `/api/productos/{id}` | `ADMIN` | `200` con la ficha actualizada |
-| DELETE | `/api/productos/{id}` | `ADMIN` | `204` sin cuerpo |
-| PATCH | `/api/productos/precios` | `ADMIN` | `200` con las fichas actualizadas |
+| Método | Ruta | Acceso | Respuesta |
+|---|---|---|---|
+| POST | `/api/auth/register` | Público | 201 con JWT y rol `ROLE_USER` |
+| POST | `/api/auth/login` | Público | 200 con JWT (30 minutos); 401 si los datos no coinciden; 403 si la cuenta está suspendida |
+| GET | `/api/auth/me` | Con sesión | Usuario, roles y nombre |
+| PATCH | `/api/auth/profile` | Con sesión | Cambia el nombre completo |
+| PATCH | `/api/auth/password` | Con sesión | 204 al cambiar la contraseña |
+| GET | `/api/carta` | Público | Bebidas con precio, foto, disponibilidad y temperatura |
+| GET | `/api/carta/{id}` | Público | Una bebida; 404 si no existe |
+| GET | `/api/carta/categorias` | Público | Secciones del menú con su descripción |
+| GET | `/api/carta/opciones` | Público | Tamaños, azúcar, hielo y toppings con sus precios |
+| GET | `/api/nosotros` | Público | Integrantes y cargos |
+| GET | `/api/imagenes/{id}` | Público | Foto subida desde el panel |
+| GET | `/api/categorias` | Público | Nombres de categorías |
+| POST | `/api/pedidos` | Cliente | 201 con el pedido y cabecera `Location`; 200 si es un reintento del mismo pedido; 402 si la tarjeta se rechaza; 409 si cambió un precio o no quedan porciones |
+| GET | `/api/pedidos/mios` | Cliente | Pedidos de la cuenta |
+| GET | `/api/pedidos/{id}` | Cliente dueño o administrador | Un pedido; 404 si es de otra cuenta |
+| POST | `/api/pedidos/{id}/cancelacion` | Cliente dueño | Cancela si sigue en RECIBIDO; 409 si ya se está preparando |
+| GET | `/api/pedidos` | Administrador | Todos los pedidos |
+| PATCH | `/api/pedidos/{id}` | Administrador | Cambia la etapa: `{"estado":"PREPARANDO"}` |
+| GET | `/api/productos` | Con sesión | Filtros opcionales `texto`, `categoria`, `minimo`, `maximo` |
+| GET | `/api/productos/{id}` | Con sesión | Un producto |
+| POST | `/api/productos` | Administrador | 201 con `Location` |
+| PUT | `/api/productos/{id}` | Administrador | 200 con el producto |
+| DELETE | `/api/productos/{id}` | Administrador | 204 |
+| PATCH | `/api/productos/precios` | Administrador | Lote de hasta 50 precios: todos o ninguno |
+| GET, POST | `/api/admin/categorias` | Administrador | Lista con número de productos / crea (409 si el nombre ya existe) |
+| PUT, DELETE | `/api/admin/categorias/{id}` | Administrador | Renombrar mueve sus productos; borrar una categoría con productos responde 409 |
+| GET, POST | `/api/admin/imagenes` | Administrador | Galería / subida multipart (`archivo`), máximo 2 MB |
+| GET | `/api/admin/resumen` | Administrador | Ventas de hoy, de los últimos 7 días, ticket promedio y bebidas más pedidas |
+| GET | `/api/admin/inventario` | Administrador | Porciones por bebida |
+| PATCH | `/api/admin/inventario/{id}` | Administrador | `{"stockActual":20,"stockMinimo":5}` o `{"sinLimite":true}` |
+| GET | `/api/admin/usuarios` | Administrador | Cuentas con rol y estado |
+| PATCH | `/api/admin/usuarios/{id}` | Administrador | `{"enabled":false}` suspende; nadie puede suspender su propia cuenta (409) |
 
-La ficha contiene `nombre`, `descripcion`, `categoria`, `precio` e `imagen`. El precio debe ser positivo y la imagen admite una ruta `/images/` o una URL HTTPS. El servidor devuelve `400` con el detalle de los errores de validación y `404` cuando falta un producto solicitado.
+Todos los errores devuelven JSON con `message`. Los errores de validación (400) también traen `fieldErrors`, con un mensaje por campo, y Angular los muestra debajo de cada campo.
 
-El listado acepta `texto`, `categoria`, `minimo` y `maximo`. Los filtros se combinan en una sola consulta. La actualización de precios recibe `{"cambios":[{"id":1,"precio":10.50}]}` y admite hasta 50 cambios. Rechaza IDs repetidos y revierte el lote completo si falta uno de los productos.
+## Pedidos
 
-## Seguridad y datos
+Una solicitud de pedido lleva un `solicitudId` (UUID) que genera el navegador. Si la red se corta y el cliente reintenta, la API encuentra el mismo `solicitudId` y devuelve el pedido existente con 200, sin crear otro ni cobrar dos veces. Dos solicitudes simultáneas con el mismo identificador también terminan en un solo pedido (lo cubre una prueba con dos hilos).
 
-Spring Security verifica las credenciales de las cuentas persistidas con BCrypt. El registro público otorga el rol `USER`. El JWT usa RS256, dura 30 minutos y se firma con una clave generada al arrancar. Después de reiniciar hay que volver a iniciar sesión. Angular guarda el token en `sessionStorage`, adjunta `Authorization: Bearer` mediante un interceptor y controla la navegación con guards. La API aplica los permisos en cada solicitud. Devuelve `401` si falta una credencial válida y `403` si el rol carece del permiso solicitado.
+Al confirmar, el servicio bloquea las bebidas del pedido (`PESSIMISTIC_WRITE`), recalcula cada precio con la personalización, descuenta las porciones y recién al final cobra. Si algo falla, incluido un rechazo de la tarjeta, la transacción se revierte entera y las porciones quedan como estaban.
 
-La carta y el panel consultan la misma tabla `productos`. Cuando una bebida tiene stock configurado y llega a cero, Angular muestra «Agotado» y el backend impide comprarla; los productos sin cupo configurado siguen aceptando pedidos sin tope numérico, sin afirmar que haya bebidas preparadas. Los pedidos nuevos se asocian a la cuenta que los confirma. Cada pedido conserva los nombres, cantidades y precios confirmados, aunque luego cambie la ficha de una bebida. El perfil `demo` usa H2 en disco para conservar datos entre reinicios, las pruebas de integración usan H2 en memoria y el perfil estándar se conecta a PostgreSQL. Consulta la [guía de arranque y pruebas](../README.md) para configurar cada entorno.
+El precio de una bebida es el precio base más el recargo del tamaño (Grande suma S/ 2.00) y el de cada topping (hasta tres por bebida). Angular muestra el mismo cálculo con los datos de `/api/carta/opciones`, pero el servidor lo vuelve a hacer y rechaza con 409 un precio distinto. En bebidas calientes no se guarda el hielo.
 
-## Módulos finales y pruebas
+Etapas: RECIBIDO, PREPARANDO, LISTO y ENTREGADO, más CANCELADO. Mientras el pedido está en curso, el personal puede moverlo entre las tres primeras (incluso hacia atrás si se equivocó). ENTREGADO y CANCELADO son finales. Al entregar un pedido que se paga en caja, el pago queda como PAGADO. Al cancelar, se devuelven las porciones y el pago pasa a REEMBOLSADO (tarjeta) o ANULADO (caja).
 
-Véase [Validación final](VALIDACION_FINAL.md). El control de porciones mantiene los cambios en JPA; el checkout descuenta en una transacción con bloqueo pesimista y la cancelación repone unidades. El backend también valida en cada petición JWT si el usuario sigue habilitado y si su rol aún permite operar. Estos cambios son ampliaciones del proyecto y requieren nuevas capturas en informe y PPT.
+## Pasarela de pago
+
+`PasarelaPago` es una interfaz con dos operaciones: `cobrar(token, monto, descripcion, claveIdempotencia)` y `reembolsar(referencia, monto)`. La implementación activa es `PasarelaSimulada`, que no mueve dinero y responde según la tarjeta de prueba que se usó.
+
+El flujo imita al de un proveedor real. El SDK de prueba (`frontend/src/app/core/pasarela.ts`) valida la tarjeta en el navegador (algoritmo de Luhn, vencimiento, CVV) y la convierte en un token como `tok_test_visa_1111_k3j...`. La API recibe solo ese token. En la base quedan el método, el estado, la referencia (PB-XXXXXXXXXX), la marca y los últimos cuatro dígitos. Los campos de la tarjeta tienen `autocomplete="off"` para que el navegador no ofrezca tarjetas reales guardadas.
+
+## Seguridad
+
+Las contraseñas se guardan con BCrypt. El JWT se firma con RS256 y una llave que se genera al arrancar (después de reiniciar el servidor hay que volver a ingresar). En cada petición, la API vuelve a leer la cuenta: si el administrador la suspendió, el token deja de servir aunque no haya vencido.
+
+Sin token, una ruta protegida responde 401 con la cabecera `WWW-Authenticate: Bearer`. Con un token de rol insuficiente responde 403. El administrador no puede comprar (403 en `POST /api/pedidos`) y un cliente no puede ver pedidos ajenos (404, para no confirmar que existen).
+
+Las fotos se validan por sus primeros bytes (JPG, PNG o WEBP), no por la extensión, y se sirven con `X-Content-Type-Options: nosniff`. El sitio envía una Content-Security-Policy que solo permite scripts propios y prohíbe que la página se muestre dentro de un iframe.
+
+## Datos
+
+| Tabla | Para qué |
+|---|---|
+| `productos` | Bebidas: nombre, descripción, categoría, precio, foto, porciones, temperatura y si es destacada |
+| `categoria` | Secciones del menú con descripción |
+| `pedidos` | Pedido, contacto, etapa, recojo, nota y datos del pago |
+| `pedido_items` | Copia de cada bebida al momento de pedir (nombre, foto, precio, personalización) |
+| `imagenes` | Fotos subidas desde el panel (bytea en PostgreSQL) |
+| `users`, `roles`, `user_roles` | Cuentas y permisos |
+| `members`, `charges`, `members_charges` | Equipo que aparece en Nosotros |
+
+`pedido_items` guarda una copia y no una referencia: si mañana cambia el precio o se elimina una bebida, los pedidos anteriores siguen mostrando lo que se cobró.
+
+Los estados se guardan como texto con un conversor JPA (`TextoEnum`). No se usa `@Enumerated` porque Hibernate crea un CHECK con los valores del enum y después no lo actualiza. Para bases creadas con la versión anterior, `EsquemaCompatibilidad` quita ese CHECK al arrancar. Se probó con una base PostgreSQL 16 y con el archivo H2 de la demo creados por la versión anterior: los pedidos antiguos aparecen con su pago en caja y pueden pasar por las etapas nuevas.

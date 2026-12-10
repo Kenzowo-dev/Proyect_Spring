@@ -1,5 +1,6 @@
 package com.panda_bobba.spring_bobba.repositories;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,6 +20,12 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
 
     @EntityGraph(attributePaths = "items")
     List<Pedido> findAllByUsuarioOrderByCreadoEnDescIdDesc(String usuario);
+
+    @EntityGraph(attributePaths = "items")
+    List<Pedido> findAllByCreadoEnGreaterThanEqualOrderByCreadoEnDesc(Instant desde);
+
+    @EntityGraph(attributePaths = "items")
+    Optional<Pedido> findWithItemsById(Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Pedido> findOneById(Long id);

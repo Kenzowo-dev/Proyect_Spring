@@ -1,13 +1,5 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { provideRouter, withInMemoryScrolling } from '@angular/router';
-import { App } from './app/app';
-import { apiAuthInterceptor } from './app/auth';
-import { routes } from './app/routes';
+import { Raiz } from './app/app';
+import { configuracion } from './app/app.config';
 
-bootstrapApplication(App, {
-  providers: [
-    provideHttpClient(withInterceptors([apiAuthInterceptor])),
-    provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
-  ],
-}).catch(error => console.error(error));
+bootstrapApplication(Raiz, configuracion).catch(error => console.error(error));

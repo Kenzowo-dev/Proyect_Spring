@@ -1,5 +1,6 @@
 package com.panda_bobba.spring_bobba.controller;
 
+import java.net.URI;
 import java.util.List;
 
 import com.panda_bobba.spring_bobba.services.PedidoService;
@@ -27,10 +28,15 @@ public class PedidoApiController {
         this.pedidos = pedidos;
     }
 
+    /** 201 si el pedido es nuevo; 200 si es el reintento de un pedido ya registrado. */
     @PostMapping
     public ResponseEntity<Vista> crear(Authentication cuenta, @Valid @RequestBody Solicitud solicitud) {
         var resultado = pedidos.crear(cuenta.getName(), solicitud);
-        return ResponseEntity.status(resultado.nuevo() ? HttpStatus.CREATED : HttpStatus.OK).body(resultado.pedido());
+        var pedido = resultado.pedido();
+        if (!resultado.nuevo()) {
+            return ResponseEntity.ok(pedido);
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).location(URI.create("/api/pedidos/" + pedido.id())).body(pedido);
     }
 
     @GetMapping
@@ -41,6 +47,17 @@ public class PedidoApiController {
     @GetMapping("/mios")
     public List<Vista> misPedidos(Authentication cuenta) {
         return pedidos.listarDeUsuario(cuenta.getName());
+    }
+
+    @GetMapping("/{id}")
+    public Vista detalle(@PathVariable Long id, Authentication cuenta) {
+        var administrador = cuenta.getAuthorities().stream().anyMatch(rol -> "ROLE_ADMIN".equals(rol.getAuthority()));
+        return pedidos.obtener(id, cuenta.getName(), administrador);
+    }
+
+    @PostMapping("/{id}/cancelacion")
+    public Vista cancelar(@PathVariable Long id, Authentication cuenta) {
+        return pedidos.cancelarPorCliente(id, cuenta.getName());
     }
 
     @PatchMapping("/{id}")

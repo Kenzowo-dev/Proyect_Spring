@@ -1,0 +1,112 @@
+<div class="contenedor">
+  @if (error()) {
+    <div class="vacio">
+      <span class="vacio-icono"><pb-icono nombre="recibo" [tamano]="28" /></span>
+      <p>{{ error() }}</p>
+      <a class="btn btn-primario" routerLink="/pedidos">Ver mis pedidos</a>
+    </div>
+  } @else if (pedido(); as p) {
+    <header class="encabezado">
+      <a class="btn btn-texto" routerLink="/pedidos"><pb-icono nombre="flecha-izquierda" [tamano]="16" />Mis pedidos</a>
+      @if (nuevo() && p.estado !== 'CANCELADO') {
+        <p class="nota nota-ok confirmacion" role="status">
+          <pb-icono nombre="check-circulo" />
+          <span><strong>Recibimos tu pedido.</strong> {{ p.pago.metodo === 'TARJETA' ? 'El pago se aprobó.' : 'Lo pagas en caja al recoger.' }}
+          Te mostramos aquí cada cambio.</span>
+        </p>
+      }
+    </header>
+
+    <div class="rejilla">
+      <section class="estado panel" aria-labelledby="titulo-estado">
+        <div class="vaso">
+          <pb-vaso-progreso [estado]="p.estado" />
+        </div>
+        <div class="pila-l texto-estado">
+          <div class="pila-s">
+            <span class="etiqueta">Pedido</span>
+            <span class="codigo cifra">{{ p.codigo }}</span>
+          </div>
+          <div class="pila-s">
+            <h1 class="display-m" id="titulo-estado">{{ estados[p.estado].etiqueta }}</h1>
+            <p class="texto-suave">{{ estados[p.estado].detalle }}</p>
+          </div>
+
+          @if (p.estado !== 'CANCELADO') {
+            <ol class="linea-tiempo" aria-label="Etapas del pedido">
+              @for (etapa of etapas; track etapa; let i = $index) {
+                <li [class.hecha]="i < indice()" [class.actual]="i === indice()" [attr.aria-current]="i === indice() ? 'step' : null">
+                  <span class="perla-etapa" aria-hidden="true"></span>
+                  <span>{{ estados[etapa].etiqueta }}</span>
+                  @if (i === 0) {
+                    <span class="texto-suave texto-mini">{{ horaDe(p.creadoEn) }}</span>
+                  } @else if (i === indice()) {
+                    <span class="texto-suave texto-mini">{{ horaDe(p.actualizadoEn) }}</span>
+                  }
+                </li>
+              }
+            </ol>
+          }
+
+          @if (enCurso()) {
+            <p class="texto-mini texto-suave fila"><pb-icono nombre="refrescar" [tamano]="14" />
+              <span>Esta página se actualiza sola.@if (actualizado()) { Última revisión: {{ horaDe(actualizado()!) }}}</span></p>
+          }
+        </div>
+      </section>
+
+      <aside class="detalle panel pila-l" aria-label="Detalle del pedido">
+        <dl class="datos">
+          <div><dt>Recojo</dt><dd>{{ recojo() }}</dd></div>
+          <div><dt>Quién recoge</dt><dd>{{ p.nombre }}, {{ p.telefono }}</dd></div>
+          <div><dt>Pago</dt><dd>{{ pago() }}</dd></div>
+          @if (p.notas) {
+            <div><dt>Nota</dt><dd>{{ p.notas }}</dd></div>
+          }
+          <div><dt>Hecho</dt><dd>{{ momento(p.creadoEn) }}</dd></div>
+        </dl>
+        <hr class="separador">
+        <ul class="items">
+          @for (item of p.items; track $index) {
+            <li>
+              @if (item.imagen) {
+                <pb-perla [imagen]="item.imagen" />
+              }
+              <div class="pila-s">
+                <div class="fila-entre"><strong>{{ item.cantidad }} × {{ item.nombre }}</strong><span class="precio">{{ item.subtotal | soles }}</span></div>
+                @if (item.detalle) {
+                  <span class="texto-suave texto-mini">{{ item.detalle }}</span>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+        <div class="fila-entre total"><span>Total</span><strong class="cifra">{{ p.total | soles }}</strong></div>
+
+        <div class="pila">
+          @if (p.estado === 'RECIBIDO') {
+            <button type="button" class="btn btn-secundario btn-bloque" (click)="confirmarCancelacion.set(true)">Cancelar pedido</button>
+          }
+          @if (p.estado === 'ENTREGADO' || p.estado === 'CANCELADO') {
+            <button type="button" class="btn btn-primario btn-bloque" (click)="volverAPedir()">Volver a pedir</button>
+          }
+        </div>
+      </aside>
+    </div>
+
+    <pb-dialogo [abierto]="confirmarCancelacion()" titulo="¿Cancelar este pedido?" textoConfirmar="Sí, cancelar"
+      textoCancelar="No, mantenerlo" [peligro]="true" [ocupado]="cancelando()"
+      (confirmado)="cancelar()" (cerrado)="confirmarCancelacion.set(false)">
+      <p>Solo se puede cancelar mientras nadie empezó a prepararlo.
+        @if (p.pago.metodo === 'TARJETA') {
+          Te devolvemos {{ p.total | soles }} a la misma tarjeta.
+        }
+      </p>
+    </pb-dialogo>
+  } @else {
+    <div class="rejilla cargando">
+      <div class="esqueleto" style="height: 420px; border-radius: 20px"></div>
+      <div class="esqueleto" style="height: 420px; border-radius: 20px"></div>
+    </div>
+  }
+</div>

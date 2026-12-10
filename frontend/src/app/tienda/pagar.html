@@ -1,0 +1,228 @@
+<div class="contenedor">
+  <header class="encabezado">
+    <a class="btn btn-texto" routerLink="/menu"><pb-icono nombre="flecha-izquierda" [tamano]="16" />Seguir eligiendo</a>
+    <h1 class="display-l">Finaliza tu pedido</h1>
+  </header>
+
+  @if (carrito.lineas().length === 0) {
+    <div class="vacio panel">
+      <span class="vacio-icono"><pb-icono nombre="bolsa" [tamano]="28" /></span>
+      <p>Tu pedido está vacío. Elige tus bebidas en el menú y vuelve aquí para pagar.</p>
+      <a class="btn btn-primario" routerLink="/menu">Ver el menú</a>
+    </div>
+  } @else {
+    <form class="rejilla" [formGroup]="datos" (ngSubmit)="enviar()" novalidate>
+      <div class="pasos">
+        @if (pendiente()) {
+          <p class="nota nota-alerta"><pb-icono nombre="alerta" />
+            <span>Tu último intento no recibió respuesta del servidor. Pulsa <strong>Reintentar el envío</strong>:
+            si el pedido ya se registró, verás el mismo pedido y no se cobrará otra vez.</span></p>
+        }
+        @if (avisoCarrito()) {
+          <p class="nota nota-info"><pb-icono nombre="info" />{{ avisoCarrito() }}</p>
+        }
+        @if (agotados().length > 0) {
+          <div class="nota nota-error">
+            <pb-icono nombre="alerta" />
+            <div class="pila-s">
+              <span>Ya no hay {{ agotados().join(', ') }}. Quítalas para continuar.</span>
+              <div><button type="button" class="btn btn-sm btn-secundario" (click)="quitarAgotados()">Quitar las agotadas</button></div>
+            </div>
+          </div>
+        }
+
+        <section class="paso panel" aria-labelledby="paso-recojo">
+          <h2 class="titulo-paso" id="paso-recojo"><span class="numero">1</span>Recojo</h2>
+          <div class="tienda-recojo">
+            <pb-icono nombre="tienda" />
+            <div>
+              <strong>{{ tienda.nombre }}</strong>
+              <p class="texto-suave texto-pequeno">{{ tienda.ciudad }}</p>
+            </div>
+          </div>
+          <fieldset class="pila" [disabled]="ocupado()">
+            <legend class="etiqueta">¿Cuándo pasas?</legend>
+            <label class="opcion" [class.deshabilitada]="!abierta">
+              <input type="radio" formControlName="recojo" value="ahora" [attr.disabled]="abierta ? null : true">
+              <span class="pila-s">
+                <strong>Lo antes posible</strong>
+                <span class="texto-suave texto-pequeno">
+                  {{ abierta ? 'Estará listo ' + tienda.preparacion + '.' : 'La tienda está cerrada ahora.' }}
+                </span>
+              </span>
+            </label>
+            <label class="opcion">
+              <input type="radio" formControlName="recojo" value="programado">
+              <span class="pila-s">
+                <strong>Programar una hora</strong>
+                <span class="texto-suave texto-pequeno">Hasta 24 horas antes, en el horario de la tienda.</span>
+              </span>
+            </label>
+            <pb-error-campo [mensaje]="datos.controls.recojo.errors?.['mensaje'] ?? null" />
+            @if (recojo() === 'programado') {
+              <div class="campo">
+                <label for="hora">Hora de recojo</label>
+                <select id="hora" class="entrada" formControlName="hora" [attr.aria-invalid]="!!datos.controls.hora.errors">
+                  <option value="" disabled>Elige una hora</option>
+                  @for (h of horarios; track h.valor) {
+                    <option [value]="h.valor">{{ h.dia === 'mañana' ? 'Mañana, ' : 'Hoy, ' }}{{ horaDe(h.valor) }}</option>
+                  }
+                </select>
+                <pb-error-campo [mensaje]="datos.controls.hora.errors?.['mensaje'] ?? null" />
+              </div>
+            }
+          </fieldset>
+        </section>
+
+        <section class="paso panel" aria-labelledby="paso-datos">
+          <h2 class="titulo-paso" id="paso-datos"><span class="numero">2</span>Quién recoge</h2>
+          <div class="fila-campos">
+            <div class="campo">
+              <label for="nombre">Nombre</label>
+              <input id="nombre" class="entrada" formControlName="nombre" autocomplete="name" maxlength="100"
+                aria-describedby="error-nombre" [readonly]="ocupado()">
+              <pb-error-campo id="error-nombre" [mensaje]="errorDe(datos.controls.nombre, 'El nombre')" />
+            </div>
+            <div class="campo">
+              <label for="telefono">Celular</label>
+              <input id="telefono" class="entrada" formControlName="telefono" autocomplete="tel-national" inputmode="numeric"
+                maxlength="9" placeholder="9XXXXXXXX" aria-describedby="ayuda-telefono error-telefono" [readonly]="ocupado()">
+              <span class="campo-ayuda" id="ayuda-telefono">Solo para avisarte si hay un problema con tu pedido.</span>
+              <pb-error-campo id="error-telefono" [mensaje]="errorDe(datos.controls.telefono, 'El celular')" />
+            </div>
+          </div>
+          <div class="campo">
+            <label for="notas">Nota para la barra <span class="campo-opcional">(opcional)</span></label>
+            <textarea id="notas" class="entrada" formControlName="notas" maxlength="200" rows="2"
+              placeholder="Por ejemplo: sin sorbete, por favor" [readonly]="ocupado()"></textarea>
+            <pb-error-campo [mensaje]="errorDe(datos.controls.notas, 'La nota')" />
+          </div>
+        </section>
+
+        <section class="paso panel" aria-labelledby="paso-pago">
+          <h2 class="titulo-paso" id="paso-pago"><span class="numero">3</span>Pago</h2>
+          <fieldset class="metodos" [disabled]="ocupado()">
+            <legend class="sr-only">Método de pago</legend>
+            <label class="opcion">
+              <input type="radio" formControlName="metodo" value="TARJETA">
+              <pb-icono nombre="tarjeta" />
+              <span class="pila-s"><strong>Tarjeta de crédito o débito</strong><span class="texto-suave texto-pequeno">Pagas ahora y solo recoges.</span></span>
+            </label>
+            <label class="opcion">
+              <input type="radio" formControlName="metodo" value="TIENDA">
+              <pb-icono nombre="tienda" />
+              <span class="pila-s"><strong>Pagar al recoger</strong><span class="texto-suave texto-pequeno">Pagas en caja cuando pases por tu pedido.</span></span>
+            </label>
+          </fieldset>
+
+          @if (metodo() === 'TARJETA') {
+            <div class="tarjeta" [formGroup]="tarjeta">
+              <div class="nota nota-info prueba">
+                <pb-icono nombre="info" />
+                <div class="pila-s">
+                  <span><strong>Modo de prueba.</strong> No se cobra dinero real. Usa una de estas tarjetas:</span>
+                  <ul class="tarjetas-prueba">
+                    @for (t of tarjetasPrueba; track t.numero) {
+                      <li>
+                        <button type="button" class="btn btn-sm btn-secundario" (click)="usarTarjeta(t.numero)" [disabled]="ocupado()">Usar</button>
+                        <span class="cifra">{{ t.numero }}</span>
+                        <span class="texto-suave">{{ t.marca }}: {{ t.resultado }}</span>
+                      </li>
+                    }
+                  </ul>
+                </div>
+              </div>
+
+              <div class="campo">
+                <label for="numero">Número de tarjeta</label>
+                <div class="con-marca">
+                  <input id="numero" class="entrada cifra" formControlName="numero" inputmode="numeric" autocomplete="off"
+                    placeholder="0000 0000 0000 0000" maxlength="19" (input)="formatear('numero', $event)"
+                    [attr.aria-invalid]="!!errorTarjeta('numero')" aria-describedby="error-numero" [readonly]="ocupado()">
+                  @if (marca()) {
+                    <span class="marca-tarjeta">{{ marca() === 'amex' ? 'AMEX' : marca() === 'visa' ? 'VISA' : 'MASTERCARD' }}</span>
+                  }
+                </div>
+                <pb-error-campo id="error-numero" [mensaje]="errorTarjeta('numero')" />
+              </div>
+              <div class="campo">
+                <label for="titular">Nombre en la tarjeta</label>
+                <input id="titular" class="entrada" formControlName="titular" autocomplete="off" maxlength="60"
+                  [attr.aria-invalid]="!!errorTarjeta('titular')" aria-describedby="error-titular" [readonly]="ocupado()">
+                <pb-error-campo id="error-titular" [mensaje]="errorTarjeta('titular')" />
+              </div>
+              <div class="fila-campos">
+                <div class="campo">
+                  <label for="vencimiento">Vencimiento</label>
+                  <input id="vencimiento" class="entrada cifra" formControlName="vencimiento" inputmode="numeric" autocomplete="off"
+                    placeholder="MM/AA" maxlength="5" (input)="formatear('vencimiento', $event)"
+                    [attr.aria-invalid]="!!errorTarjeta('vencimiento')" aria-describedby="error-vencimiento" [readonly]="ocupado()">
+                  <pb-error-campo id="error-vencimiento" [mensaje]="errorTarjeta('vencimiento')" />
+                </div>
+                <div class="campo">
+                  <label for="cvv">Código de seguridad</label>
+                  <input id="cvv" class="entrada cifra" formControlName="cvv" inputmode="numeric" autocomplete="off"
+                    placeholder="CVV" maxlength="4" type="password"
+                    [attr.aria-invalid]="!!errorTarjeta('cvv')" aria-describedby="error-cvv" [readonly]="ocupado()">
+                  <pb-error-campo id="error-cvv" [mensaje]="errorTarjeta('cvv')" />
+                </div>
+              </div>
+              <p class="texto-mini texto-suave fila"><pb-icono nombre="candado" [tamano]="14" />
+                La tarjeta se convierte en un código de un solo uso en tu navegador. Panda Bobba no guarda el número ni el CVV.</p>
+            </div>
+          }
+
+          @if (errorPago()) {
+            <p class="nota nota-error" id="error-pago" role="alert"><pb-icono nombre="alerta" />{{ errorPago() }}</p>
+          }
+        </section>
+      </div>
+
+      <aside class="resumen" aria-labelledby="titulo-resumen">
+        <div class="panel pila">
+          <h2 class="display-s" id="titulo-resumen">Tu pedido</h2>
+          <ul class="lineas">
+            @for (linea of carrito.lineas(); track linea.clave) {
+              <li class="linea" [class.no-disponible]="!linea.disponible">
+                <pb-perla [imagen]="linea.imagen" [categoria]="linea.categoria" [agotada]="!linea.disponible" />
+                <div class="pila-s">
+                  <div class="fila-entre">
+                    <strong>{{ linea.nombre }}</strong>
+                    <span class="precio">{{ linea.precioUnitario * linea.cantidad | soles }}</span>
+                  </div>
+                  <span class="texto-suave texto-mini">{{ linea.detalle }}</span>
+                  <div class="fila-entre">
+                    <pb-cantidad [valor]="linea.cantidad" [minimo]="1" [maximo]="maximo" [etiqueta]="linea.nombre"
+                      (cambio)="carrito.cambiarCantidad(linea.clave, $event)" />
+                    <button type="button" class="btn btn-texto texto-mini" (click)="carrito.quitar(linea.clave)" [disabled]="ocupado()">Quitar</button>
+                  </div>
+                </div>
+              </li>
+            }
+          </ul>
+          <hr class="separador">
+          <div class="fila-entre total">
+            <span>Total</span>
+            <strong class="cifra">{{ carrito.subtotal() | soles }}</strong>
+          </div>
+          <p class="texto-mini texto-suave">Precios con IGV incluido.</p>
+
+          @if (errorGeneral()) {
+            <p class="nota nota-error" role="alert"><pb-icono nombre="alerta" />{{ errorGeneral() }}</p>
+          }
+
+          <button type="submit" class="btn btn-primario btn-lg btn-bloque boton-pagar"
+            [disabled]="ocupado() || verificando() || carrito.hayNoDisponibles()">
+            @if (ocupado()) {
+              <pb-icono class="girando" nombre="cargando" />
+            }
+            <span>{{ textoBoton() }}</span>
+            @if (!ocupado() && metodo() === 'TARJETA' && !pendiente()) {
+              <span class="cifra">{{ carrito.subtotal() | soles }}</span>
+            }
+          </button>
+        </div>
+      </aside>
+    </form>
+  }
+</div>

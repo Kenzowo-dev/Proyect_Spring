@@ -90,16 +90,21 @@ public class ApiSecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/carta", "/api/carta/*").permitAll()
+                // Menú, categorías, equipo y fotos son públicos: cualquiera puede ver la tienda.
+                .requestMatchers(HttpMethod.GET, "/api/carta", "/api/carta/**", "/api/categorias", "/api/nosotros",
+                    "/api/imagenes/*").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/auth/me").hasAnyRole("USER", "ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/auth/password", "/api/auth/profile").hasAnyRole("USER", "ADMIN")
                 // El personal administra pedidos existentes; solamente ROLE_USER puede comprar.
                 .requestMatchers(HttpMethod.POST, "/api/pedidos").hasRole("USER")
                 .requestMatchers(HttpMethod.GET, "/api/pedidos/mios").hasRole("USER")
+                .requestMatchers(HttpMethod.POST, "/api/pedidos/*/cancelacion").hasRole("USER")
                 .requestMatchers(HttpMethod.GET, "/api/pedidos").hasRole("ADMIN")
+                // El servicio comprueba además que el cliente sea dueño del pedido (si no, responde 404).
+                .requestMatchers(HttpMethod.GET, "/api/pedidos/*").hasAnyRole("USER", "ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/pedidos/*").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/productos", "/api/productos/*", "/api/categorias", "/api/auth/me")
-                    .hasAnyRole("USER", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/productos", "/api/productos/*").hasAnyRole("USER", "ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/productos").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/productos/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/productos/*").hasRole("ADMIN")

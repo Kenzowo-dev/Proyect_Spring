@@ -1,0 +1,126 @@
+<div class="pagina-admin">
+  <header class="cabecera-admin">
+    <div>
+      <a class="btn btn-texto" routerLink="/admin/productos"><pb-icono nombre="flecha-izquierda" [tamano]="16" />Productos</a>
+      <h1>{{ editando() ? 'Editar producto' : 'Nuevo producto' }}</h1>
+    </div>
+  </header>
+
+  @if (cargando()) {
+    <div class="esqueleto" style="height: 480px; border-radius: 20px"></div>
+  } @else {
+    <form class="rejilla" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+      <div class="pila-l">
+        <section class="panel grupo-campos" aria-labelledby="titulo-datos">
+          <h2 class="titulo" id="titulo-datos">Datos de la bebida</h2>
+          <div class="campo">
+            <label for="nombre">Nombre</label>
+            <input id="nombre" class="entrada" formControlName="nombre" maxlength="100" autocomplete="off">
+            <pb-error-campo [mensaje]="errorDe(form.controls.nombre, 'El nombre')" />
+          </div>
+          <div class="campo">
+            <label for="descripcion">Descripción</label>
+            <textarea id="descripcion" class="entrada" formControlName="descripcion" maxlength="255" rows="3"
+              aria-describedby="contador-descripcion"></textarea>
+            <span class="campo-ayuda" id="contador-descripcion">{{ largoDescripcion() }} de 255 caracteres. Se muestra en el menú.</span>
+            <pb-error-campo [mensaje]="errorDe(form.controls.descripcion, 'La descripción')" />
+          </div>
+          <div class="fila-campos">
+            <div class="campo">
+              <label for="categoria">Categoría</label>
+              <select id="categoria" class="entrada" formControlName="categoria">
+                <option value="" disabled>Elige una categoría</option>
+                @for (c of categorias(); track c.nombre) { <option [value]="c.nombre">{{ c.nombre }}</option> }
+              </select>
+              <a class="campo-ayuda" routerLink="/admin/categorias">Crear o renombrar categorías</a>
+              <pb-error-campo [mensaje]="errorDe(form.controls.categoria, 'La categoría')" />
+            </div>
+            <div class="campo">
+              <label for="precio">Precio (S/)</label>
+              <input id="precio" class="entrada cifra" type="number" formControlName="precio" min="0.1" step="0.1" inputmode="decimal">
+              <span class="campo-ayuda">Precio del tamaño regular, con IGV.</span>
+              <pb-error-campo [mensaje]="errorDe(form.controls.precio, 'El precio')" />
+            </div>
+          </div>
+          <fieldset class="pila-s">
+            <legend class="etiqueta">Se sirve</legend>
+            <div class="segmentos">
+              <label class="segmento"><input type="radio" formControlName="temperatura" value="FRIA"><span><pb-icono nombre="frio" [tamano]="16" />Frío</span></label>
+              <label class="segmento"><input type="radio" formControlName="temperatura" value="CALIENTE"><span><pb-icono nombre="caliente" [tamano]="16" />Caliente</span></label>
+            </div>
+            <span class="campo-ayuda">En bebidas calientes no se ofrece la opción de hielo.</span>
+          </fieldset>
+          <label class="casilla"><input type="checkbox" formControlName="destacado">Mostrar en "Favoritos de la casa" (página de inicio)</label>
+        </section>
+
+        <section class="panel grupo-campos" aria-labelledby="titulo-foto">
+          <h2 class="titulo" id="titulo-foto">Foto</h2>
+          <label class="zona-subida" [class.arrastrando]="arrastrando()"
+            (dragover)="$event.preventDefault(); arrastrando.set(true)" (dragleave)="arrastrando.set(false)" (drop)="alSoltar($event)">
+            <input type="file" accept="image/jpeg,image/png,image/webp" (change)="alElegirArchivo($event)" [disabled]="subiendo()">
+            @if (subiendo()) {
+              <pb-icono class="girando" nombre="cargando" [tamano]="28" />
+              <span>Subiendo foto…</span>
+            } @else {
+              <pb-icono nombre="subir" [tamano]="28" />
+              <span><strong>Sube una foto</strong> o arrástrala aquí</span>
+              <span class="texto-suave texto-mini">JPG, PNG o WEBP de hasta 2 MB. Mejor si es cuadrada.</span>
+            }
+          </label>
+          @if (errorFoto()) {
+            <p class="campo-error" role="alert"><pb-icono nombre="alerta" [tamano]="15" />{{ errorFoto() }}</p>
+          }
+          <div class="pila-s">
+            <span class="etiqueta">O elige una que ya está en el sistema</span>
+            <ul class="galeria">
+              @for (url of galeria(); track url) {
+                <li>
+                  <button type="button" class="foto" [class.elegida]="form.controls.imagen.value === url" (click)="elegirFoto(url)"
+                    [attr.aria-pressed]="form.controls.imagen.value === url" [attr.aria-label]="'Usar la foto ' + ($index + 1)">
+                    <img [src]="url" alt="" loading="lazy" width="80" height="80">
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+        </section>
+
+        @if (error()) {
+          <p class="nota nota-error" role="alert"><pb-icono nombre="alerta" />{{ error() }}</p>
+        }
+
+        <div class="fila fila-envolver acciones">
+          <button type="submit" class="btn btn-primario btn-lg" [disabled]="guardando() || subiendo()">
+            {{ editando() ? 'Guardar cambios' : 'Agregar al menú' }}
+          </button>
+          <a class="btn btn-secundario btn-lg" routerLink="/admin/productos">Cancelar</a>
+          @if (editando()) {
+            <button type="button" class="btn btn-fantasma empujar peligro" (click)="confirmarEliminar.set(true)">
+              <pb-icono nombre="basura" [tamano]="18" />Eliminar producto
+            </button>
+          }
+        </div>
+      </div>
+
+      <aside class="previa" aria-label="Vista previa en el menú">
+        <span class="etiqueta">Así se verá en el menú</span>
+        <div class="tarjeta-previa">
+          @if (vistaPrevia().imagen) {
+            <pb-perla [imagen]="vistaPrevia().imagen" [categoria]="vistaPrevia().categoria" />
+          } @else {
+            <div class="perla-vacia"><pb-icono nombre="imagen" [tamano]="32" /></div>
+          }
+          <strong>{{ vistaPrevia().nombre }}</strong>
+          <span class="texto-suave texto-pequeno">{{ vistaPrevia().descripcion }}</span>
+          <span class="fila"><span class="precio">{{ vistaPrevia().precio | soles }}</span>
+            <span class="chip chip-sin-punto">{{ vistaPrevia().temperatura === 'CALIENTE' ? 'Caliente' : 'Frío' }}</span></span>
+        </div>
+      </aside>
+    </form>
+  }
+</div>
+
+<pb-dialogo [abierto]="confirmarEliminar()" [titulo]="'¿Eliminar «' + nombreOriginal() + '»?'" textoConfirmar="Eliminar producto"
+  [peligro]="true" [ocupado]="eliminando()" (confirmado)="eliminar()" (cerrado)="confirmarEliminar.set(false)">
+  <p>Desaparece del menú. Los pedidos anteriores conservan su nombre y precio. Esta acción no se puede deshacer.</p>
+</pb-dialogo>

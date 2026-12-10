@@ -1,0 +1,141 @@
+<div class="pagina-admin">
+  <header class="cabecera-admin">
+    <div>
+      <h1>Productos</h1>
+      <p>Lo que se ve en el menú. Los cambios se publican al guardar.</p>
+    </div>
+    <div class="fila fila-envolver">
+      <button type="button" class="btn btn-secundario" (click)="alternarPrecios()" [attr.aria-pressed]="editandoPrecios()">
+        <pb-icono nombre="etiqueta" [tamano]="18" />{{ editandoPrecios() ? 'Salir de edición de precios' : 'Editar precios' }}
+      </button>
+      <a class="btn btn-primario" routerLink="/admin/productos/nuevo"><pb-icono nombre="mas" [tamano]="18" />Nuevo producto</a>
+    </div>
+  </header>
+
+  <form class="barra-filtros" (ngSubmit)="filtrar()" role="search" aria-label="Filtrar productos">
+    <div class="campo">
+      <label for="f-texto">Nombre</label>
+      <input id="f-texto" class="entrada" type="search" name="texto" placeholder="Buscar por nombre"
+        [ngModel]="texto()" (ngModelChange)="texto.set($event); filtrar()">
+    </div>
+    <div class="campo">
+      <label for="f-categoria">Categoría</label>
+      <select id="f-categoria" class="entrada" name="categoria" [ngModel]="categoria()" (ngModelChange)="categoria.set($event); filtrar()">
+        <option value="">Todas</option>
+        @for (c of categorias(); track c) { <option [value]="c">{{ c }}</option> }
+      </select>
+    </div>
+    <div class="campo">
+      <label for="f-min">Precio desde</label>
+      <input id="f-min" class="entrada" type="number" min="0" step="0.5" name="minimo" placeholder="S/ 0"
+        [ngModel]="minimo()" (ngModelChange)="minimo.set(numero($event)); filtrar()" [attr.aria-invalid]="!!errorRango()">
+    </div>
+    <div class="campo">
+      <label for="f-max">Precio hasta</label>
+      <input id="f-max" class="entrada" type="number" min="0" step="0.5" name="maximo" placeholder="Sin tope"
+        [ngModel]="maximo()" (ngModelChange)="maximo.set(numero($event)); filtrar()" [attr.aria-invalid]="!!errorRango()">
+    </div>
+    <button type="button" class="btn btn-fantasma" (click)="limpiar()">Limpiar filtros</button>
+  </form>
+  @if (errorRango()) {
+    <p class="campo-error"><pb-icono nombre="alerta" [tamano]="15" />{{ errorRango() }}</p>
+  }
+  @if (error()) {
+    <p class="nota nota-error"><pb-icono nombre="alerta" />{{ error() }}</p>
+  }
+
+  @if (productos() === null) {
+    <div class="esqueleto" style="height: 360px; border-radius: 20px"></div>
+  } @else {
+    <div class="tabla-envoltura" [class.recargando]="cargando()">
+      <table class="tabla">
+        <caption class="sr-only">Productos del menú ({{ productos()!.length }})</caption>
+        <thead>
+          <tr>
+            <th>Producto</th><th>Categoría</th><th>Se sirve</th><th class="num">Precio</th><th>Disponibilidad</th><th>Inicio</th>
+            <th class="acciones"><span class="sr-only">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of productos(); track p.id) {
+            <tr>
+              <td>
+                <div class="celda-producto">
+                  <pb-perla class="miniatura" [imagen]="p.imagen" [categoria]="p.categoria" />
+                  <div class="pila-s">
+                    <strong>{{ p.nombre }}</strong>
+                    <span class="texto-suave texto-mini descripcion" [title]="p.descripcion">{{ p.descripcion }}</span>
+                  </div>
+                </div>
+              </td>
+              <td>{{ p.categoria }}</td>
+              <td class="texto-pequeno">
+                <span class="fila"><pb-icono [nombre]="p.temperatura === 'CALIENTE' ? 'caliente' : 'frio'" [tamano]="16" />
+                  {{ p.temperatura === 'CALIENTE' ? 'Caliente' : 'Frío' }}</span>
+              </td>
+              <td class="num">
+                @if (editandoPrecios()) {
+                  <label class="sr-only" [for]="'precio-' + p.id">Precio de {{ p.nombre }}</label>
+                  <input class="entrada precio-entrada cifra" type="number" min="0.1" step="0.1" [id]="'precio-' + p.id"
+                    [class.cambiado]="precioEditado(p) !== p.precio" [value]="precioEditado(p)"
+                    (input)="cambiarPrecio(p.id, $any($event.target).value)">
+                } @else {
+                  {{ p.precio | soles }}
+                }
+              </td>
+              <td><span [class]="p.disponible ? 'chip chip-ok' : 'chip chip-error'">{{ p.disponible ? 'Disponible' : 'Agotado' }}</span></td>
+              <td>
+                @if (p.destacado) {
+                  <span class="fila texto-pequeno destacado"><pb-icono nombre="estrella" [tamano]="16" />Destacado</span>
+                } @else {
+                  <span class="texto-suave texto-pequeno">No</span>
+                }
+              </td>
+              <td class="acciones">
+                <a class="btn btn-sm btn-fantasma" [routerLink]="['/admin/productos', p.id]" [attr.aria-label]="'Editar ' + p.nombre">
+                  <pb-icono nombre="lapiz" [tamano]="16" />Editar
+                </a>
+                <button type="button" class="btn btn-sm btn-fantasma btn-icono" (click)="porEliminar.set(p)" [attr.aria-label]="'Eliminar ' + p.nombre">
+                  <pb-icono nombre="basura" [tamano]="16" />
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7">
+                <div class="vacio">
+                  <p>No hay productos con estos filtros.</p>
+                  <button type="button" class="btn btn-secundario btn-sm" (click)="limpiar()">Limpiar filtros</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (editandoPrecios()) {
+    <div class="barra-lote" role="region" aria-label="Cambios de precio">
+      <span>
+        @if (cambios().length === 0) {
+          Escribe los nuevos precios en la tabla.
+        } @else {
+          {{ cambios().length === 1 ? '1 precio cambiado' : cambios().length + ' precios cambiados' }}. Se guardan todos juntos.
+        }
+        @if (preciosInvalidos()) { <strong> Revisa: hay precios en cero o vacíos.</strong> }
+      </span>
+      <div class="fila">
+        <button type="button" class="btn btn-contorno-claro btn-sm" (click)="alternarPrecios()">Descartar</button>
+        <button type="button" class="btn btn-claro btn-sm" (click)="guardarPrecios()"
+          [disabled]="cambios().length === 0 || preciosInvalidos() || guardandoPrecios()">Guardar precios</button>
+      </div>
+    </div>
+  }
+</div>
+
+<pb-dialogo [abierto]="porEliminar() !== null" [titulo]="'¿Eliminar «' + (porEliminar()?.nombre ?? '') + '»?'"
+  textoConfirmar="Eliminar producto" [peligro]="true" [ocupado]="eliminando()"
+  (confirmado)="eliminar()" (cerrado)="porEliminar.set(null)">
+  <p>Desaparece del menú. Los pedidos anteriores conservan su nombre y precio. Esta acción no se puede deshacer.</p>
+</pb-dialogo>
