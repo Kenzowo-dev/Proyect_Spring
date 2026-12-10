@@ -17,7 +17,7 @@
     <version>0.0.1-SNAPSHOT</version>
 
     <name>spring_bobba</name>
-    <description>Demo project for Spring Boot</description>
+    <description>Panda Bobba: tienda de bubble tea con pedidos para recoger (Angular + Spring Boot)</description>
 
     <properties>
         <!-- Railway y la mayoría de servicios usan Java 17 -->
@@ -77,22 +77,23 @@
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-thymeleaf</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.thymeleaf.extras</groupId>
-            <artifactId>thymeleaf-extras-springsecurity6</artifactId>
         </dependency>
 
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- Si existe la compilación de Angular (npm run build en frontend/), se empaqueta en static/.
+                 Si no existe, Maven la omite y el backend sigue funcionando solo como API. -->
+            <resource>
+                <directory>frontend/dist/panda-bobba/browser</directory>
+                <targetPath>static</targetPath>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

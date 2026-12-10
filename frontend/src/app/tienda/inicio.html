@@ -1,0 +1,122 @@
+<section class="portada">
+  <div class="contenedor portada-rejilla">
+    <div class="portada-texto">
+      <h1 class="display-xl">Tu bubble tea, listo cuando llegues.</h1>
+      <p class="portada-bajada">
+        Pide desde aquí, paga en línea o en caja y recoge en Panda Bobba sin hacer cola.
+        Lo tenemos listo {{ tienda.preparacion }}.
+      </p>
+      <div class="fila fila-envolver">
+        <a class="btn btn-claro btn-lg" routerLink="/menu">Ver el menú y pedir</a>
+        <a class="btn btn-contorno-claro btn-lg" href="#como-funciona">Cómo funciona</a>
+      </div>
+      <p class="estado-tienda">
+        <span class="punto" [class.abierta]="abierta"></span>
+        {{ abierta ? 'Abierto ahora' : 'Cerrado ahora: puedes programar tu recojo' }}. {{ horario }}.
+      </p>
+    </div>
+
+    <div class="portada-perlas" aria-hidden="true">
+      @for (bebida of portada(); track $index) {
+        <pb-perla [class]="'p' + $index" [imagen]="bebida.imagen" [categoria]="bebida.categoria" />
+      }
+      <span class="tapioca t1"></span><span class="tapioca t2"></span><span class="tapioca t3"></span>
+      <span class="tapioca t4"></span><span class="tapioca t5"></span>
+    </div>
+  </div>
+</section>
+
+<section class="contenedor bloque" id="como-funciona" aria-labelledby="titulo-pasos">
+  <h2 class="display-l" id="titulo-pasos">Pedir toma un minuto</h2>
+  <ol class="pasos">
+    <li>
+      <span class="numero">1</span>
+      <h3 class="titulo">Elige y personaliza</h3>
+      <p class="texto-suave">Tamaño, nivel de azúcar, hielo y toppings, como si lo pidieras en la barra.</p>
+    </li>
+    <li>
+      <span class="numero">2</span>
+      <h3 class="titulo">Paga como prefieras</h3>
+      <p class="texto-suave">Con tarjeta desde la web o en caja cuando pases a recoger.</p>
+    </li>
+    <li>
+      <span class="numero">3</span>
+      <h3 class="titulo">Recoge sin hacer cola</h3>
+      <p class="texto-suave">Sigues el avance de tu pedido aquí. Cuando esté listo, di tu código en caja.</p>
+    </li>
+  </ol>
+</section>
+
+<section class="contenedor bloque" aria-labelledby="titulo-favoritos">
+  <div class="fila-entre encabezado-bloque">
+    <h2 class="display-l" id="titulo-favoritos">Favoritos de la casa</h2>
+    <a class="btn btn-secundario" routerLink="/menu">Ver todo el menú</a>
+  </div>
+
+  @if (productos() === null) {
+    <div class="rejilla-bebidas">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="pila esqueleto-tarjeta"><div class="esqueleto circulo"></div><div class="esqueleto linea"></div></div>
+      }
+    </div>
+  } @else if (fallo()) {
+    <p class="nota nota-error"><pb-icono nombre="alerta" />No pudimos cargar el menú. Revisa tu conexión y recarga la página.</p>
+  } @else {
+    <div class="rejilla-bebidas">
+      @for (bebida of favoritos(); track bebida.id) {
+        <pb-tarjeta-bebida [producto]="bebida" />
+      }
+    </div>
+  }
+</section>
+
+@if (categorias().length > 0) {
+  <section class="contenedor bloque" aria-labelledby="titulo-categorias">
+    <h2 class="display-l" id="titulo-categorias">Explora por tipo de bebida</h2>
+    <div class="categorias">
+      @for (categoria of categorias(); track categoria.nombre) {
+        <a class="categoria" routerLink="/menu" [fragment]="categoria.ancla">
+          <pb-perla [imagen]="categoria.imagen" [categoria]="categoria.nombre" />
+          <span class="pila-s">
+            <span class="titulo">{{ categoria.nombre }}</span>
+            <span class="texto-suave texto-pequeno">
+              {{ categoria.descripcion || (categoria.cantidad + (categoria.cantidad === 1 ? ' bebida' : ' bebidas')) }}
+            </span>
+          </span>
+        </a>
+      }
+    </div>
+  </section>
+}
+
+<section class="historia">
+  <div class="contenedor historia-rejilla">
+    <img src="/images/fondonosotros.jpeg" alt="Ilustración de vasos de bubble tea con perlas y caritas de panda"
+      width="1600" height="676" loading="lazy">
+    <div class="pila-l">
+      <h2 class="display-l">En {{ tienda.ciudad.split(',')[0] }} desde {{ tienda.inicioMarca }}</h2>
+      <p class="lectura">
+        Juntamos té, café y bubble tea en una carta corta. Cada bebida se prepara al momento y cuidamos
+        que la receta salga igual en cada visita.
+      </p>
+      <div><a class="btn btn-secundario" routerLink="/nosotros">Conoce al equipo</a></div>
+    </div>
+  </div>
+</section>
+
+<section class="contenedor bloque" aria-labelledby="titulo-visita">
+  <div class="visita">
+    <div class="pila">
+      <h2 class="display-m" id="titulo-visita">Recojo en tienda</h2>
+      <p class="texto-suave lectura">Los pedidos de la web son para recoger en tienda. Di tu código en caja y te entregamos tu bebida.</p>
+    </div>
+    <ul class="datos-visita">
+      <li><pb-icono nombre="ubicacion" /><span><strong>Dónde</strong>{{ tienda.ciudad }}</span></li>
+      <li><pb-icono nombre="reloj" /><span><strong>Horario</strong>{{ horario }}</span></li>
+      <li>
+        <pb-icono nombre="instagram" />
+        <span><strong>Novedades</strong><a [href]="tienda.instagram" target="_blank" rel="noopener noreferrer">{{ tienda.instagramUsuario }}</a></span>
+      </li>
+    </ul>
+  </div>
+</section>

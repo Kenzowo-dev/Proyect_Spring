@@ -1,0 +1,64 @@
+.encabezado {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 40px 0 28px;
+  border-bottom: 1px solid var(--linea);
+  margin-bottom: 32px;
+}
+.herramientas { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.buscador { position: relative; display: block; width: min(360px, 100%); }
+.buscador pb-icono { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--tinta-suave); }
+.buscador .entrada { padding-left: 44px; border-radius: var(--r-pill); }
+
+.cuerpo {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 40px;
+  align-items: start;
+}
+.lateral {
+  position: sticky;
+  top: calc(var(--alto-cabecera) + 24px);
+}
+.lateral ul { list-style: none; display: grid; gap: 2px; }
+.lateral a {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--r-pill);
+  font-weight: 650;
+  text-decoration: none;
+}
+.lateral a:hover { background: var(--fondo); }
+.lateral a.activa { background: var(--panda); color: var(--leche); }
+.lateral a.activa .texto-suave { color: #cfc8c2; }
+
+.secciones { display: grid; gap: 56px; min-width: 0; }
+.titulo-seccion { display: grid; gap: 4px; margin-bottom: 18px; }
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px 16px;
+}
+.esqueleto.circulo { aspect-ratio: 1; border-radius: 50%; }
+.conteo { margin-top: -24px; }
+
+@media (max-width: 860px) {
+  .cuerpo { grid-template-columns: 1fr; gap: 20px; }
+  .lateral {
+    top: var(--alto-cabecera);
+    z-index: 5;
+    margin-inline: calc(-1 * clamp(16px, 4vw, 32px));
+    padding: 10px clamp(16px, 4vw, 32px);
+    background: rgba(255, 255, 255, .96);
+    border-bottom: 1px solid var(--linea);
+    overflow-x: auto;
+  }
+  .lateral ul { display: flex; gap: 8px; }
+  .lateral a { white-space: nowrap; border: 1.5px solid var(--linea); }
+  .rejilla { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}

@@ -1,0 +1,79 @@
+.encabezado { display: grid; gap: 14px; justify-items: start; padding: 28px 0 24px; }
+.confirmacion { width: 100%; }
+
+.rejilla {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.cargando { padding-top: 40px; }
+
+.estado {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) 1fr;
+  gap: clamp(20px, 4vw, 44px);
+  align-items: center;
+  padding: clamp(24px, 4vw, 44px);
+}
+.vaso { width: 100%; }
+.codigo {
+  font-family: var(--f-display);
+  font-weight: 650;
+  font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
+  letter-spacing: -.01em;
+  line-height: 1;
+}
+
+.linea-tiempo { list-style: none; display: grid; gap: 0; }
+.linea-tiempo li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  color: var(--tinta-suave);
+  font-weight: 600;
+}
+.linea-tiempo li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 30px;
+  bottom: -10px;
+  width: 2px;
+  background: #d8d1ca;
+}
+.linea-tiempo li.hecha:not(:last-child)::after { background: var(--panda); }
+.perla-etapa {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #d8d1ca;
+  background: var(--leche);
+  z-index: 1;
+}
+.linea-tiempo li.hecha, .linea-tiempo li.actual { color: var(--tinta); }
+.linea-tiempo li.hecha .perla-etapa { background: var(--panda); border-color: var(--panda); }
+.linea-tiempo li.actual .perla-etapa { border-color: var(--panda); box-shadow: inset 0 0 0 5px var(--leche); background: var(--panda); }
+
+.datos { display: grid; gap: 12px; margin: 0; }
+.datos div { display: grid; grid-template-columns: 120px 1fr; gap: 12px; }
+.datos dt { font-size: .875rem; font-weight: 650; color: var(--tinta-suave); }
+.datos dd { margin: 0; }
+
+.items { list-style: none; display: grid; gap: 14px; }
+.items li { display: grid; grid-template-columns: 48px 1fr; gap: 12px; align-items: start; }
+.items li:not(:has(pb-perla)) { grid-template-columns: 1fr; }
+.total { font-size: 1.15rem; }
+
+@media (max-width: 900px) {
+  .rejilla { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .estado { grid-template-columns: 1fr; justify-items: center; text-align: left; }
+  .vaso { width: 180px; }
+  .texto-estado { width: 100%; }
+  .datos div { grid-template-columns: 1fr; gap: 2px; }
+}

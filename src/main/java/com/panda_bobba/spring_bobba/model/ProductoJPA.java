@@ -55,6 +55,32 @@ public class ProductoJPA {
     @Column(name = "stock_minimo")
     private Integer stockMinimo;
 
+    /** FRIA o CALIENTE. Nulo en fichas anteriores: se deduce de la categoría. */
+    @Column(name = "temperatura", length = 10)
+    private String temperatura;
+
+    // Boolean y no boolean: la columna nueva debe aceptar NULL en tablas que ya tienen filas.
+    @Column(name = "destacado")
+    private Boolean destacado;
+
+    public String getTemperatura() { return temperatura; }
+    public void setTemperatura(String temperatura) { this.temperatura = temperatura; }
+    public boolean isDestacado() { return Boolean.TRUE.equals(destacado); }
+    public void setDestacado(Boolean destacado) { this.destacado = destacado; }
+
+    /** Temperatura configurada o, si falta, la que sugiere la categoría ("Caliente" frente al resto). */
+    public String getTemperaturaEfectiva() {
+        if (temperatura != null && !temperatura.isBlank()) return temperatura;
+        var categoria = categoryJPA == null ? "" : java.text.Normalizer
+            .normalize(categoryJPA, java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+        return categoria.contains("calient") ? "CALIENTE" : "FRIA";
+    }
+
+    public boolean esCaliente() {
+        return "CALIENTE".equals(getTemperaturaEfectiva());
+    }
+
     public Integer getStockActual() { return stockActual; }
     public void setStockActual(Integer stockActual) { this.stockActual = stockActual; }
     public Integer getStockMinimo() { return stockMinimo; }

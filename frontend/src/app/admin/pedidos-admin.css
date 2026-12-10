@@ -1,0 +1,77 @@
+.pestanas {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--leche);
+  border: 1px solid var(--linea);
+}
+.pestanas button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  font-weight: 650;
+}
+.pestanas button.activa { background: var(--panda); color: var(--leche); }
+
+.tablero {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.columna {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--r-panel);
+  background: #ebe8e4;
+  min-height: 300px;
+  align-content: start;
+}
+.titulo-columna {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 1rem;
+  padding: 2px 4px;
+}
+.tarjetas { list-style: none; display: grid; gap: 10px; }
+.tarjeta {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--leche);
+  border: 1px solid var(--linea);
+}
+.tarjeta.nuevo { border-color: var(--info); box-shadow: inset 4px 0 0 var(--info); }
+.codigo { font-size: 1.15rem; }
+.recojo, .nota-cliente {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: .85rem;
+  font-weight: 650;
+  padding: 6px 10px;
+  border-radius: 10px;
+}
+.recojo { background: var(--info-fondo); color: var(--info); }
+.nota-cliente { background: var(--alerta-fondo); color: #573900; align-items: flex-start; }
+.nota-cliente pb-icono { margin-top: 2px; }
+.cliente { font-weight: 600; }
+.items { list-style: none; display: grid; gap: 4px; font-size: .9rem; }
+.items li { display: grid; grid-template-columns: 28px 1fr; gap: 4px; }
+.pie-tarjeta { padding-top: 8px; border-top: 1px solid var(--linea); }
+.acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.acciones .btn-primario { flex: 1; }
+.vacio-columna { padding: 18px 6px; text-align: center; }
+
+@media (max-width: 1100px) {
+  .tablero { grid-template-columns: 1fr; }
+  .columna { min-height: 0; }
+}

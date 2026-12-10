@@ -1,0 +1,142 @@
+@if (error()) {
+  <div class="contenedor">
+    <div class="vacio">
+      <span class="vacio-icono"><pb-icono nombre="vaso" [tamano]="28" /></span>
+      <p>{{ error() }}</p>
+      <a class="btn btn-primario" routerLink="/menu">Volver al menú</a>
+    </div>
+  </div>
+} @else if (producto(); as bebida) {
+  <section class="banda">
+    <div class="contenedor banda-rejilla">
+      <pb-perla class="foto" [imagen]="bebida.imagen" [alt]="bebida.nombre" [categoria]="bebida.categoria" [agotada]="!bebida.disponible" />
+      <div class="pila-l">
+        <nav class="migas" aria-label="Ruta">
+          <a routerLink="/menu">Menú</a>
+          <pb-icono nombre="derecha" [tamano]="14" />
+          <a routerLink="/menu" [fragment]="ancla(bebida.categoria)">{{ bebida.categoria }}</a>
+        </nav>
+        <h1 class="display-xl">{{ bebida.nombre }}</h1>
+        <p class="descripcion">{{ bebida.descripcion }}</p>
+        <div class="fila fila-envolver">
+          <span class="precio-grande">{{ bebida.precio | soles }}</span>
+          <span class="chip chip-sin-punto etiqueta-temp">
+            <pb-icono [nombre]="bebida.temperatura === 'CALIENTE' ? 'caliente' : 'frio'" [tamano]="15" />
+            {{ bebida.temperatura === 'CALIENTE' ? 'Se sirve caliente' : 'Se sirve frío' }}
+          </span>
+          @if (!bebida.disponible) {
+            <span class="chip chip-error">Agotado por hoy</span>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="contenedor cuerpo">
+    @if (opciones(); as op) {
+      <div class="opciones">
+        <fieldset>
+          <legend class="display-s">Tamaño</legend>
+          <div class="tamanos">
+            @for (t of op.tamanos; track t.codigo) {
+              <label class="opcion-tamano" [class.elegida]="tamano() === t.codigo">
+                <input type="radio" name="tamano" [value]="t.codigo" [checked]="tamano() === t.codigo" (change)="tamano.set(t.codigo)">
+                <span class="vasito" [class.grande]="t.codigo === 'GRANDE'"><pb-icono nombre="vaso" [tamano]="t.codigo === 'GRANDE' ? 40 : 30" /></span>
+                <span class="pila-s">
+                  <strong>{{ t.nombre }}</strong>
+                  <span class="texto-suave texto-pequeno">{{ t.medida }}{{ t.recargo > 0 ? ', + ' : '' }}{{ t.recargo > 0 ? (t.recargo | soles) : '' }}</span>
+                </span>
+              </label>
+            }
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="display-s">Azúcar</legend>
+          <div class="segmentos">
+            @for (nivel of op.azucar; track nivel) {
+              <label class="segmento">
+                <input type="radio" name="azucar" [value]="nivel" [checked]="azucar() === nivel" (change)="azucar.set(nivel)">
+                <span>{{ etiquetaAzucar(nivel) }}</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+
+        @if (!caliente()) {
+          <fieldset>
+            <legend class="display-s">Hielo</legend>
+            <div class="segmentos">
+              @for (h of op.hielo; track h.codigo) {
+                <label class="segmento">
+                  <input type="radio" name="hielo" [value]="h.codigo" [checked]="hielo() === h.codigo" (change)="hielo.set(h.codigo)">
+                  <span>{{ h.nombre }}</span>
+                </label>
+              }
+            </div>
+          </fieldset>
+        }
+
+        <fieldset>
+          <legend class="display-s">Toppings</legend>
+          <p class="texto-suave texto-pequeno ayuda">Elige hasta {{ op.maxExtras }}. Llevas {{ extras().length }}.</p>
+          <ul class="extras">
+            @for (e of op.extras; track e.codigo) {
+              @let marcado = extras().includes(e.codigo);
+              <li>
+                <label class="extra" [class.elegida]="marcado">
+                  <input type="checkbox" [checked]="marcado" (change)="alternarExtra(e.codigo, $any($event.target).checked)"
+                    [disabled]="!marcado && extras().length >= op.maxExtras">
+                  <span class="nombre-extra">{{ e.nombre }}</span>
+                  <span class="precio texto-pequeno">+ {{ e.precio | soles }}</span>
+                </label>
+              </li>
+            }
+          </ul>
+        </fieldset>
+      </div>
+
+      <aside class="resumen" aria-label="Resumen de la bebida">
+        <div class="panel pila">
+          <h2 class="titulo ocultar-movil">{{ bebida.nombre }}</h2>
+          <p class="texto-suave texto-pequeno ocultar-movil">{{ detalle() }}</p>
+          <div class="fila-entre">
+            <span class="etiqueta">Cantidad</span>
+            <pb-cantidad [valor]="cantidad()" [minimo]="1" [maximo]="maximo" [etiqueta]="bebida.nombre" (cambio)="cantidad.set($event)" />
+          </div>
+          <hr class="separador ocultar-movil">
+          @if (sesion.esAdmin()) {
+            <p class="nota nota-info texto-pequeno"><pb-icono nombre="info" />Las cuentas de administrador no hacen pedidos. Ingresa con una cuenta de cliente para probar la compra.</p>
+          }
+          <button type="button" class="btn btn-primario btn-lg btn-bloque boton-agregar" (click)="agregar()"
+            [disabled]="!bebida.disponible || sesion.esAdmin()">
+            <span>{{ bebida.disponible ? 'Agregar al pedido' : 'Agotado por hoy' }}</span>
+            <span class="cifra">{{ total() | soles }}</span>
+          </button>
+        </div>
+      </aside>
+    }
+  </div>
+
+  @if (relacionados().length > 0) {
+    <section class="contenedor relacionados" aria-labelledby="titulo-relacionados">
+      <h2 class="display-m" id="titulo-relacionados">Más de {{ bebida.categoria }}</h2>
+      <div class="rejilla">
+        @for (otra of relacionados(); track otra.id) {
+          <pb-tarjeta-bebida [producto]="otra" />
+        }
+      </div>
+    </section>
+  }
+} @else {
+  <section class="banda">
+    <div class="contenedor banda-rejilla">
+      <div class="esqueleto foto-esqueleto"></div>
+      <div class="pila-l">
+        <div class="esqueleto" style="height: 20px; width: 120px"></div>
+        <div class="esqueleto" style="height: 56px; width: 80%"></div>
+        <div class="esqueleto" style="height: 20px; width: 60%"></div>
+      </div>
+    </div>
+  </section>
+}

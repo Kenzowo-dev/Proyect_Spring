@@ -1,0 +1,133 @@
+<div class="pagina-admin">
+  <header class="cabecera-admin">
+    <div>
+      <h1>Pedidos</h1>
+      <p>Se actualiza cada 15 segundos.@if (ultimaCarga()) { Última revisión: {{ horaDe(ultimaCarga()!.toISOString()) }}}</p>
+    </div>
+    <div class="fila fila-envolver">
+      <div class="pestanas" role="tablist" aria-label="Vista de pedidos">
+        <button type="button" role="tab" [attr.aria-selected]="vista() === 'curso'" [class.activa]="vista() === 'curso'" (click)="vista.set('curso')">
+          En curso <span class="cifra">{{ enCurso() }}</span>
+        </button>
+        <button type="button" role="tab" [attr.aria-selected]="vista() === 'historial'" [class.activa]="vista() === 'historial'" (click)="vista.set('historial')">
+          Historial
+        </button>
+      </div>
+      <button type="button" class="btn btn-secundario btn-icono" (click)="recargar()" aria-label="Actualizar ahora">
+        <pb-icono nombre="refrescar" [tamano]="18" />
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <p class="nota nota-error"><pb-icono nombre="alerta" />{{ error() }}</p>
+  }
+
+  @if (pedidos() === null) {
+    <div class="tablero">
+      @for (c of columnas; track c.estado) { <div class="esqueleto" style="height: 360px; border-radius: 20px"></div> }
+    </div>
+  } @else if (vista() === 'curso') {
+    <div class="tablero">
+      @for (columna of columnas; track columna.estado) {
+        <section class="columna" [attr.aria-labelledby]="'col-' + columna.estado">
+          <h2 class="titulo-columna" [id]="'col-' + columna.estado">
+            <span [class]="'chip ' + estados[columna.estado].clase">{{ columna.titulo }}</span>
+            <span class="cifra texto-suave">{{ porColumna()[columna.estado].length }}</span>
+          </h2>
+          <ul class="tarjetas">
+            @for (p of porColumna()[columna.estado]; track p.id) {
+              <li class="tarjeta" [class.nuevo]="esNuevo(p)">
+                <div class="fila-entre">
+                  <strong class="codigo cifra">{{ p.codigo }}</strong>
+                  <span class="texto-mini texto-suave" [title]="p.creadoEn">{{ espera(p) }}</span>
+                </div>
+                @if (p.recojo) {
+                  <p class="recojo"><pb-icono nombre="reloj" [tamano]="14" />Recoge a las {{ horaDe(p.recojo) }}</p>
+                }
+                <p class="cliente">{{ p.nombre }} <span class="texto-suave">{{ p.telefono }}</span></p>
+                <ul class="items">
+                  @for (item of p.items; track $index) {
+                    <li>
+                      <strong class="cifra">{{ item.cantidad }}×</strong>
+                      <span>{{ item.nombre }}@if (item.detalle) {<span class="texto-suave">, {{ item.detalle }}</span>}</span>
+                    </li>
+                  }
+                </ul>
+                @if (p.notas) {
+                  <p class="nota-cliente"><pb-icono nombre="info" [tamano]="14" />{{ p.notas }}</p>
+                }
+                <div class="fila-entre pie-tarjeta">
+                  <span [class]="p.pago.metodo === 'TARJETA' ? 'chip chip-ok' : 'chip chip-alerta'">
+                    {{ p.pago.metodo === 'TARJETA' ? 'Pagado' : 'Cobrar en caja' }}
+                  </span>
+                  <strong class="cifra">{{ p.total | soles }}</strong>
+                </div>
+                <div class="acciones">
+                  <button type="button" class="btn btn-primario btn-sm" (click)="mover(p, columna.siguiente.estado)" [disabled]="cambiando() === p.id">
+                    {{ columna.siguiente.texto }}
+                  </button>
+                  <button type="button" class="btn btn-fantasma btn-sm" (click)="porCancelar.set(p)" [disabled]="cambiando() === p.id">Cancelar</button>
+                </div>
+              </li>
+            } @empty {
+              <li class="vacio-columna texto-suave texto-pequeno">{{ columna.vacio }}</li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+  } @else {
+    <div class="barra-filtros">
+      <div class="campo">
+        <label for="buscar-pedido">Buscar</label>
+        <input id="buscar-pedido" class="entrada" type="search" placeholder="Código, nombre o celular"
+          [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)">
+      </div>
+      <div class="campo">
+        <label for="filtro-estado">Estado</label>
+        <select id="filtro-estado" class="entrada" [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event)">
+          <option value="">Todos</option>
+          <option value="RECIBIDO">Recibido</option>
+          <option value="PREPARANDO">Preparando</option>
+          <option value="LISTO">Listo para recoger</option>
+          <option value="ENTREGADO">Entregado</option>
+          <option value="CANCELADO">Cancelado</option>
+        </select>
+      </div>
+    </div>
+    <div class="tabla-envoltura">
+      <table class="tabla">
+        <thead>
+          <tr><th>Pedido</th><th>Hecho</th><th>Cliente</th><th>Bebidas</th><th>Pago</th><th class="num">Total</th><th>Estado</th></tr>
+        </thead>
+        <tbody>
+          @for (p of historial(); track p.id) {
+            <tr>
+              <td><strong class="cifra">{{ p.codigo }}</strong></td>
+              <td class="texto-pequeno">{{ p.creadoEn | momento }}</td>
+              <td>{{ p.nombre }}<br><span class="texto-suave texto-mini">{{ p.usuario ?? 'Pedido anterior' }}, {{ p.telefono }}</span></td>
+              <td class="texto-pequeno">
+                @for (item of p.items; track $index) { {{ item.cantidad }} × {{ item.nombre }}@if (!$last) {, } }
+              </td>
+              <td class="texto-pequeno">{{ pago(p) }}</td>
+              <td class="num">{{ p.total | soles }}</td>
+              <td><span [class]="'chip ' + estados[p.estado].clase">{{ estados[p.estado].etiqueta }}</span></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="texto-suave">No hay pedidos con este filtro.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+<pb-dialogo [abierto]="porCancelar() !== null" [titulo]="'¿Cancelar ' + (porCancelar()?.codigo ?? '') + '?'" textoConfirmar="Cancelar pedido"
+  textoCancelar="Volver" [peligro]="true" (confirmado)="confirmarCancelacion()" (cerrado)="porCancelar.set(null)">
+  <p>Las porciones vuelven a estar disponibles.
+    @if (porCancelar()?.pago?.metodo === 'TARJETA') {
+      Como se pagó con tarjeta, se devuelven {{ porCancelar()!.total | soles }} al cliente.
+    }
+    Avisa al cliente al {{ porCancelar()?.telefono }}.</p>
+</pb-dialogo>

@@ -3,35 +3,46 @@
   "version": 1,
   "cli": { "analytics": false },
   "projects": {
-    "panda-catalogo": {
+    "panda-bobba": {
       "projectType": "application",
       "root": "",
       "sourceRoot": "src",
+      "prefix": "pb",
       "architect": {
         "build": {
           "builder": "@angular/build:application",
           "options": {
+            "outputPath": "dist/panda-bobba",
             "browser": "src/main.ts",
             "index": "src/index.html",
             "tsConfig": "tsconfig.json",
-            "styles": ["src/styles.css"],
-            "baseHref": "/gestion-catalogo/"
+            "baseHref": "/",
+            "styles": [
+              "node_modules/@fontsource-variable/figtree/index.css",
+              "node_modules/@fontsource-variable/unbounded/index.css",
+              "src/styles.css"
+            ]
           },
           "configurations": {
             "production": {
               "outputHashing": "all",
-              "optimization": {"scripts": true, "styles": true, "fonts": false},
+              "optimization": {
+                "scripts": true,
+                "styles": { "minify": true, "inlineCritical": false },
+                "fonts": false
+              },
               "budgets": [
-                {"type": "initial", "maximumWarning": "450kB", "maximumError": "700kB"}
+                { "type": "initial", "maximumWarning": "500kB", "maximumError": "800kB" },
+                { "type": "anyComponentStyle", "maximumWarning": "8kB", "maximumError": "16kB" }
               ]
             },
-            "development": {"optimization": false, "sourceMap": true}
+            "development": { "optimization": false, "sourceMap": true }
           },
           "defaultConfiguration": "production"
         },
         "serve": {
           "builder": "@angular/build:dev-server",
-          "options": {"buildTarget": "panda-catalogo:build:development", "servePath": "/gestion-catalogo/"}
+          "options": { "buildTarget": "panda-bobba:build:development", "proxyConfig": "proxy.conf.json" }
         }
       }
     }

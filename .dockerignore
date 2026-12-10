@@ -4,3 +4,6 @@ target/
 .data/
 .DS_Store
 *.log
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/

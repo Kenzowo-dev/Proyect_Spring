@@ -1,0 +1,134 @@
+/* ---------- Portada ---------- */
+.portada {
+  background: var(--panda);
+  color: var(--leche);
+  overflow: hidden;
+}
+.portada-rejilla {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 40px;
+  min-height: min(640px, calc(100dvh - var(--alto-cabecera)));
+  padding-top: 56px;
+  padding-bottom: 56px;
+}
+.portada-texto { display: grid; gap: 24px; max-width: 40rem; }
+.portada-bajada { font-size: 1.15rem; color: #ddd6cf; max-width: 46ch; }
+.estado-tienda { display: flex; align-items: center; gap: 10px; font-size: .9rem; color: #bdb4ad; }
+.punto { width: 10px; height: 10px; border-radius: 50%; background: #8a817b; flex: none; }
+.punto.abierta { background: #8fd18a; box-shadow: 0 0 0 4px rgba(143, 209, 138, .2); }
+
+.portada-perlas {
+  position: relative;
+  aspect-ratio: 1;
+  width: min(100%, 520px);
+  justify-self: center;
+}
+.portada-perlas pb-perla { position: absolute; }
+.portada-perlas .p0 { width: 64%; top: 6%; right: 2%; }
+.portada-perlas .p1 { width: 40%; bottom: 2%; left: 4%; }
+.portada-perlas .p2 { width: 30%; top: 0; left: 12%; }
+.tapioca {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--te);
+}
+.t1 { width: 26px; height: 26px; bottom: 22%; right: 12%; }
+.t2 { width: 16px; height: 16px; bottom: 12%; right: 26%; background: var(--leche); }
+.t3 { width: 20px; height: 20px; top: 40%; left: 2%; }
+.t4 { width: 12px; height: 12px; top: 33%; left: 44%; background: var(--leche); }
+.t5 { width: 34px; height: 34px; bottom: 4%; right: 40%; }
+
+/* ---------- Bloques ---------- */
+.bloque { margin-top: clamp(56px, 8vw, 96px); }
+.encabezado-bloque { margin-bottom: 24px; flex-wrap: wrap; }
+.bloque > h2 { margin-bottom: 28px; }
+
+.pasos {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+.pasos li {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 24px;
+  border-radius: var(--r-panel);
+  background: var(--fondo);
+}
+.numero {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--panda);
+  color: var(--leche);
+  font-family: var(--f-display);
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+
+.rejilla-bebidas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px 20px;
+}
+.esqueleto-tarjeta { padding: 10px; }
+.esqueleto.circulo { aspect-ratio: 1; border-radius: 50%; width: min(100%, 220px); justify-self: center; }
+.esqueleto.linea { height: 18px; width: 70%; }
+
+.categorias {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.categoria {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid var(--linea);
+  border-radius: var(--r-panel);
+  text-decoration: none;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.categoria:hover { border-color: var(--tinta); background: var(--fondo); }
+
+/* ---------- Historia ---------- */
+.historia { margin-top: clamp(56px, 8vw, 96px); background: var(--te-claro); }
+.historia-rejilla {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  align-items: center;
+  gap: clamp(24px, 5vw, 64px);
+  padding-top: clamp(40px, 6vw, 72px);
+  padding-bottom: clamp(40px, 6vw, 72px);
+}
+.historia img { width: 100%; height: auto; border-radius: var(--r-panel); }
+
+/* ---------- Visita ---------- */
+.visita {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 32px;
+  padding: clamp(24px, 4vw, 40px);
+  border: 1.5px solid var(--tinta);
+  border-radius: var(--r-panel);
+}
+.visita > .pila { align-content: start; }
+.datos-visita { list-style: none; display: grid; gap: 16px; }
+.datos-visita li { display: flex; gap: 14px; align-items: flex-start; }
+.datos-visita span { display: grid; }
+.datos-visita strong { font-size: .875rem; }
+
+@media (max-width: 900px) {
+  .portada-rejilla { grid-template-columns: 1fr; min-height: 0; padding-top: 40px; }
+  .portada-perlas { width: min(100%, 360px); }
+  .pasos { grid-template-columns: 1fr; }
+  .historia-rejilla, .visita { grid-template-columns: 1fr; }
+}
